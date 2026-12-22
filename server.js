@@ -10,9 +10,15 @@ import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const firebaseConfig = JSON.parse(
-  fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8')
-);
+const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
+let firebaseConfig = {};
+try {
+  if (fs.existsSync(firebaseConfigPath)) {
+    firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
+  }
+} catch {
+  firebaseConfig = {};
+}
 
 const hasRealFirebase = Boolean(
   firebaseConfig?.apiKey && firebaseConfig.apiKey !== 'YOUR_API_KEY' && firebaseConfig?.projectId !== 'YOUR_PROJECT_ID'
