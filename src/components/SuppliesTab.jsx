@@ -190,6 +190,14 @@ export default function SuppliesTab({
                   {cat}
                 </button>
               ))}
+              <button
+                type="button"
+                className="chip"
+                style={{ borderStyle: 'dashed', borderColor: 'var(--brand-primary)', color: 'var(--brand-primary)', fontWeight: 600 }}
+                onClick={onOpenQuickExpense}
+              >
+                + Thêm
+              </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

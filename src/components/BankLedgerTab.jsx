@@ -29,12 +29,14 @@ export default function BankLedgerTab({
 }) {
   const [search, setSearch] = useState('');
   const [timeFilter, setTimeFilter] = useState('all');
+  const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const filtered = useMemo(() => {
     return transfers.filter((item) => {
       if (timeFilter === 'today' && !isSameDay(item.createdAt)) return false;
       if (timeFilter === 'week' && !isWithinDays(item.createdAt, 7)) return false;
       if (timeFilter === 'month' && !isWithinDays(item.createdAt, 30)) return false;
+      if (timeFilter === 'custom' && customDate && !isSameDay(item.createdAt, new Date(`${customDate}T12:00:00`))) return false;
 
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -43,7 +45,7 @@ export default function BankLedgerTab({
       }
       return true;
     });
-  }, [transfers, timeFilter, search]);
+  }, [transfers, timeFilter, customDate, search]);
 
   const totalFiltered = useMemo(
     () => filtered.reduce((sum, i) => sum + (Number(i.amount) || 0), 0),
@@ -112,12 +114,13 @@ export default function BankLedgerTab({
             />
           </div>
 
-          <div className="chip-row">
+          <div className="chip-row" style={{ alignItems: 'center' }}>
             {[
               { id: 'all', label: 'Tất cả' },
               { id: 'today', label: 'Hôm nay' },
               { id: 'week', label: '7 ngày' },
               { id: 'month', label: '30 ngày' },
+              { id: 'custom', label: 'Chọn ngày' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -127,6 +130,15 @@ export default function BankLedgerTab({
                 {t.label}
               </button>
             ))}
+            {timeFilter === 'custom' && (
+              <input
+                type="date"
+                className="form-input"
+                style={{ width: 'auto', padding: '5px 10px', fontSize: 13 }}
+                value={customDate}
+                onChange={(e) => setCustomDate(e.target.value)}
+              />
+            )}
           </div>
         </div>
       </div>

@@ -29,6 +29,7 @@ export default function OverviewTab({
   onCopy,
 }) {
   const [period, setPeriod] = useState('today');
+  const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [activeDayIdx, setActiveDayIdx] = useState(6);
   const [chartType, setChartType] = useState('wave'); // 'wave' | 'bar'
 
@@ -36,6 +37,7 @@ export default function OverviewTab({
     if (period === 'today') return isSameDay(iso);
     if (period === 'week') return isWithinDays(iso, 7);
     if (period === 'month') return isWithinDays(iso, 30);
+    if (period === 'custom' && customDate) return isSameDay(iso, new Date(`${customDate}T12:00:00`));
     return true;
   };
 
@@ -53,7 +55,7 @@ export default function OverviewTab({
       expenseCount: filteredExp.length,
       lowStockCount,
     };
-  }, [transfers, expenses, supplies, period]);
+  }, [transfers, expenses, supplies, period, customDate]);
 
   const chartDays = useMemo(() => {
     const days = [];
@@ -98,12 +100,13 @@ export default function OverviewTab({
         </div>
       </div>
 
-      <div className="chip-row" style={{ marginBottom: 16 }}>
+      <div className="chip-row" style={{ marginBottom: 16, alignItems: 'center' }}>
         {[
           { id: 'today', label: 'Hôm nay' },
           { id: 'week', label: '7 ngày qua' },
           { id: 'month', label: '30 ngày qua' },
           { id: 'all', label: 'Tất cả' },
+          { id: 'custom', label: 'Chọn ngày' },
         ].map((p) => (
           <button
             key={p.id}
@@ -113,6 +116,15 @@ export default function OverviewTab({
             {p.label}
           </button>
         ))}
+        {period === 'custom' && (
+          <input
+            type="date"
+            className="form-input"
+            style={{ width: 'auto', padding: '5px 10px', fontSize: 13 }}
+            value={customDate}
+            onChange={(e) => setCustomDate(e.target.value)}
+          />
+        )}
       </div>
 
       {/* 3 KPI Cards (100% Bank Transfer, No Cash, No Profit) */}
