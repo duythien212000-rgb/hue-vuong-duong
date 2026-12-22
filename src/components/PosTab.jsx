@@ -1,12 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
+  Barcode,
   BookmarkPlus,
   Calculator,
   CheckCircle2,
   Copy,
   Edit3,
   Minus,
+  Phone,
   Plus,
+  Printer,
   QrCode,
   Receipt,
   Scale,
@@ -21,14 +25,17 @@ import {
   formatDots,
   formatMoneyInputValue,
   formatVND,
+  getCustomerTier,
   getVietQRUrl,
   parseMoney,
+  printReceiptWindow,
 } from '../data/store';
 
 export default function PosTab({
   settings,
   services,
   supplies = [],
+  customers = [],
   onSaveService,
   onDeleteService,
   onCompleteTransfer,
@@ -38,6 +45,8 @@ export default function PosTab({
   const [posMode, setPosMode] = useState('menu'); // 'menu' | 'prescription'
   const [cart, setCart] = useState([]);
   const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [barcodeQuery, setBarcodeQuery] = useState('');
   const [discountInput, setDiscountInput] = useState('');
   const [showQRModal, setShowQRModal] = useState(false);
   const [showDirectModal, setShowDirectModal] = useState(false);
@@ -253,20 +262,76 @@ export default function PosTab({
     setShowDirectModal(true);
   };
 
+  const matchedCustomer = useMemo(() => {
+    const cleanPhone = customerPhone.replace(/\D/g, '');
+    if (cleanPhone.length < 8) return null;
+    return customers.find((c) => (c.phone || '').replace(/\D/g, '') === cleanPhone) || null;
+  }, [customers, customerPhone]);
+
+  const matchedTier = useMemo(
+    () => (matchedCustomer ? getCustomerTier(matchedCustomer.totalSpent) : null),
+    [matchedCustomer]
+  );
+
+  const buildDeductItems = () => {
+    const map = {};
+    for (const item of cart) {
+      if (Array.isArray(item.ingredients) && item.ingredients.length > 0) {
+        const multiplier = Number(item.qty) || 1;
+        for (const ing of item.ingredients) {
+          const grams = (Number(ing.grams) || 0) * multiplier;
+          if (ing.name && grams > 0) {
+            map[ing.name] = (map[ing.name] || 0) + grams;
+          }
+        }
+      }
+    }
+    return Object.entries(map).map(([name, grams]) => ({ name, grams }));
+  };
+
+  const handleBarcodeSubmit = (e) => {
+    e.preventDefault();
+    const q = barcodeQuery.trim().toLowerCase();
+    if (!q) return;
+    const foundSrv = services.find(
+      (s) => (s.barcode && s.barcode.toLowerCase() === q) || s.name.toLowerCase().includes(q)
+    );
+    if (foundSrv) {
+      addToCart(foundSrv);
+      setBarcodeQuery('');
+      return;
+    }
+    const foundSup = supplies.find((s) => s.barcode && s.barcode.toLowerCase() === q);
+    if (foundSup) {
+      const pricePer100g = Math.round((Number(foundSup.sellPricePerKg) || 0) / 10);
+      addToCart({
+        id: `sup-${foundSup.id}`,
+        name: `${foundSup.name} (100g)`,
+        price: pricePer100g > 0 ? pricePer100g : 20000,
+        duration: '100g khô',
+        ingredients: [{ name: foundSup.name, grams: 100 }],
+      });
+      setBarcodeQuery('');
+    }
+  };
+
   const submitDirectConfirm = async (e) => {
     e.preventDefault();
     const amt = parseMoney(directAmt) || finalTotal;
     const ok = await onCompleteTransfer({
       amount: amt,
-      customerName: customerName.trim() || 'Khách chuyển khoản',
+      customerName: customerName.trim() || matchedCustomer?.name || 'Khách chuyển khoản',
+      customerPhone: customerPhone.trim(),
       serviceName: serviceSummary,
       transferContent: transferNote,
       bankRef: directRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
       source: 'manual',
+      deductItems: buildDeductItems(),
     });
     if (ok !== false) {
       setCart([]);
       setCustomerName('');
+      setCustomerPhone('');
       setDiscountInput('');
       setShowDirectModal(false);
     }
@@ -275,15 +340,18 @@ export default function PosTab({
   const finalizeQRPayment = async () => {
     const ok = await onCompleteTransfer({
       amount: finalTotal,
-      customerName: customerName.trim() || 'Khách chuyển khoản',
+      customerName: customerName.trim() || matchedCustomer?.name || 'Khách chuyển khoản',
+      customerPhone: customerPhone.trim(),
       serviceName: serviceSummary,
       transferContent: transferNote,
       bankRef: qrRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
       source: 'manual',
+      deductItems: buildDeductItems(),
     });
     if (ok !== false) {
       setCart([]);
       setCustomerName('');
+      setCustomerPhone('');
       setDiscountInput('');
       setQrRef('');
       setShowQRModal(false);
@@ -852,19 +920,81 @@ export default function PosTab({
             </div>
           )}
 
-          <div className="form-group">
-            <label className="form-label">Tên khách hàng (tùy chọn)</label>
-            <div style={{ position: 'relative' }}>
-              <User size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--text-muted)' }} />
-              <input
-                className="form-input"
-                style={{ paddingLeft: 36 }}
-                placeholder="VD: Chị Lan, Bạn Thảo..."
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-              />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="form-group">
+              <label className="form-label">Tên khách hàng</label>
+              <div style={{ position: 'relative' }}>
+                <User size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--text-muted)' }} />
+                <input
+                  className="form-input"
+                  style={{ paddingLeft: 36 }}
+                  placeholder="VD: Chị Lan..."
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Số điện thoại (CRM)</label>
+              <div style={{ position: 'relative' }}>
+                <Phone size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--text-muted)' }} />
+                <input
+                  className="form-input tabular-nums"
+                  style={{ paddingLeft: 36 }}
+                  placeholder="09..."
+                  value={customerPhone}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomerPhone(val);
+                    const clean = val.replace(/\D/g, '');
+                    if (clean.length >= 9) {
+                      const found = customers.find((c) => (c.phone || '').replace(/\D/g, '') === clean);
+                      if (found && !customerName.trim()) setCustomerName(found.name || '');
+                    }
+                  }}
+                />
+              </div>
             </div>
           </div>
+
+          {matchedCustomer && (
+            <div
+              style={{
+                marginBottom: 10,
+                padding: '8px 10px',
+                borderRadius: 'var(--radius-sm)',
+                background: matchedCustomer.returnedCount > 0 ? '#FEF2F2' : matchedTier.bg,
+                border: `1px solid ${matchedCustomer.returnedCount > 0 ? '#FCA5A5' : 'var(--border-hairline)'}`,
+                fontSize: 12.5,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <strong style={{ color: matchedCustomer.returnedCount > 0 ? '#B91C1C' : matchedTier.color }}>
+                  {matchedCustomer.name} • Hạng {matchedTier.label}
+                </strong>
+                <span>{matchedCustomer.ordersCount || 0} đơn • {formatVND(matchedCustomer.totalSpent || 0)}</span>
+              </div>
+              {matchedCustomer.returnedCount > 0 && (
+                <div style={{ color: '#B91C1C', fontWeight: 700, marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <AlertTriangle size={13} /> Cảnh báo: SĐT từng hoàn / bom {matchedCustomer.returnedCount} đơn!
+                </div>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={handleBarcodeSubmit} style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+            <div style={{ position: 'relative', flex: 1 }}>
+              <Barcode size={15} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--text-muted)' }} />
+              <input
+                className="form-input"
+                style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7, fontSize: 13 }}
+                placeholder="Quét mã vạch hoặc gõ tên bài thuốc + Enter..."
+                value={barcodeQuery}
+                onChange={(e) => setBarcodeQuery(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-secondary btn-sm">Thêm</button>
+          </form>
 
           <div className="form-group">
             <label className="form-label">Giảm giá / Ưu đãi (VNĐ)</label>
@@ -910,6 +1040,28 @@ export default function PosTab({
               onClick={() => setShowQRModal(true)}
             >
               <QrCode size={17} /> Hiện mã QR {bankInfo ? bankInfo.id : ''}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ width: '100%' }}
+              disabled={cart.length === 0 || finalTotal <= 0}
+              onClick={() =>
+                printReceiptWindow({
+                  shopName: settings.shopName,
+                  slogan: settings.slogan,
+                  customerName: customerName.trim() || 'Khách lẻ',
+                  customerPhone: customerPhone.trim(),
+                  serviceName: serviceSummary,
+                  items: cart.map((c) => ({ name: c.name, qty: c.qty, amount: c.price * c.qty })),
+                  totalAmount: finalTotal,
+                  qrUrl,
+                  transferContent: transferNote,
+                  bankInfo: `${settings.bankId} ${settings.accountNumber} - ${settings.accountName}`,
+                })
+              }
+            >
+              <Printer size={16} /> In hóa đơn / Đơn thuốc (K80)
             </button>
           </div>
         </div>

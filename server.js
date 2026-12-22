@@ -58,12 +58,14 @@ function readDb() {
         supplies: Array.isArray(raw.supplies) ? raw.supplies : [],
         transfers: Array.isArray(raw.transfers) ? raw.transfers : [],
         expenses: Array.isArray(raw.expenses) ? raw.expenses : [],
+        customers: Array.isArray(raw.customers) ? raw.customers : [],
+        shipments: Array.isArray(raw.shipments) ? raw.shipments : [],
       };
     }
   } catch (err) {
     console.error('Error reading db.json:', err);
   }
-  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [] };
+  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [] };
 }
 
 function writeDb(dbData) {
@@ -221,6 +223,8 @@ app.get('/api/local/state', requireLocalAuth, (req, res) => {
     supplies: dbData.supplies.filter((x) => x.ownerId === uid),
     transfers: dbData.transfers.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
     expenses: dbData.expenses.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+    customers: dbData.customers.filter((x) => x.ownerId === uid).sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')),
+    shipments: dbData.shipments.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
   });
 });
 
@@ -257,7 +261,7 @@ app.put('/api/local/settings', requireLocalAuth, (req, res) => {
   return res.json({ ok: true, settings: dbData.shops[uid] });
 });
 
-for (const col of ['services', 'supplies', 'transfers', 'expenses']) {
+for (const col of ['services', 'supplies', 'transfers', 'expenses', 'customers', 'shipments']) {
   app.post(`/api/local/${col}`, requireLocalAuth, (req, res) => {
     const uid = req.localUser.uid;
     const dbData = readDb();

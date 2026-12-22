@@ -16,6 +16,8 @@ import {
   formatDots,
   formatMoneyInputValue,
   formatVND,
+  getDaysInStock,
+  getDaysUntilExpiry,
   parseMoney,
 } from '../data/store';
 
@@ -32,6 +34,7 @@ export default function SuppliesTab({
 }) {
   const [subTab, setSubTab] = useState('expenses');
   const [catFilter, setCatFilter] = useState('Tất cả');
+  const [stockFilter, setStockFilter] = useState('all');
   const [editingSupply, setEditingSupply] = useState(null);
   const [supForm, setSupForm] = useState({
     name: '',
@@ -40,6 +43,9 @@ export default function SuppliesTab({
     unit: 'g',
     importPricePerKg: '',
     sellPricePerKg: '',
+    barcode: '',
+    batchNo: '',
+    expiryDate: '',
     imageUrl: '',
   });
   const [previewImage, setPreviewImage] = useState(null);
@@ -84,6 +90,9 @@ export default function SuppliesTab({
       unit: 'g',
       importPricePerKg: '',
       sellPricePerKg: '',
+      barcode: '',
+      batchNo: '',
+      expiryDate: '',
       imageUrl: '',
     });
   };
@@ -97,6 +106,9 @@ export default function SuppliesTab({
       unit: sup.unit || 'g',
       importPricePerKg: sup.importPricePerKg ? formatDots(sup.importPricePerKg) : '',
       sellPricePerKg: sup.sellPricePerKg ? formatDots(sup.sellPricePerKg) : '',
+      barcode: sup.barcode || '',
+      batchNo: sup.batchNo || '',
+      expiryDate: sup.expiryDate || '',
       imageUrl: sup.imageUrl || '',
     });
   };
@@ -122,6 +134,10 @@ export default function SuppliesTab({
       unit: supForm.unit.trim() || 'g',
       importPricePerKg: parseMoney(supForm.importPricePerKg),
       sellPricePerKg: parseMoney(supForm.sellPricePerKg),
+      barcode: supForm.barcode.trim(),
+      batchNo: supForm.batchNo.trim(),
+      expiryDate: supForm.expiryDate || '',
+      lastRestockedAt: new Date().toISOString(),
       imageUrl: supForm.imageUrl || '',
     });
     setEditingSupply(null);
@@ -295,12 +311,42 @@ export default function SuppliesTab({
                 {formatVND(totalInventoryImportValue)}
               </div>
             </div>
-            <span className="badge badge-neutral">Đơn vị chuẩn: gram (g) / kg khô</span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: `Tất cả (${supplies.length})` },
+                { id: 'low', label: `Sắp hết (${supplies.filter((s) => s.stock <= s.minStock).length})` },
+                { id: 'expiring', label: `Sắp hết hạn (${supplies.filter((s) => { const d = getDaysUntilExpiry(s.expiryDate); return d !== null && d <= 60; }).length})` },
+                { id: 'slow', label: `Tồn lâu >60 ngày (${supplies.filter((s) => getDaysInStock(s.lastRestockedAt) >= 60).length})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`btn btn-sm ${stockFilter === f.id ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setStockFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="services-grid">
-            {supplies.map((sup) => {
+            {supplies
+              .filter((sup) => {
+                if (stockFilter === 'low') return sup.stock <= sup.minStock;
+                if (stockFilter === 'expiring') {
+                  const d = getDaysUntilExpiry(sup.expiryDate);
+                  return d !== null && d <= 60;
+                }
+                if (stockFilter === 'slow') return getDaysInStock(sup.lastRestockedAt) >= 60;
+                return true;
+              })
+              .map((sup) => {
               const isLow = sup.stock <= sup.minStock;
+              const expDays = getDaysUntilExpiry(sup.expiryDate);
+              const isExpiring = expDays !== null && expDays <= 60;
+              const daysInStock = getDaysInStock(sup.lastRestockedAt);
+              const isSlow = daysInStock >= 60;
               const isGram = (sup.unit || '').toLowerCase() === 'g' || (sup.unit || '').toLowerCase() === 'gram';
               const step = isGram ? 100 : 1;
               const importKg = Number(sup.importPricePerKg) || 0;
@@ -314,7 +360,7 @@ export default function SuppliesTab({
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     gap: 12,
-                    borderColor: isLow ? '#E9B9B4' : 'var(--border-hairline)',
+                    borderColor: isLow || isExpiring ? '#E9B9B4' : 'var(--border-hairline)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
@@ -336,6 +382,13 @@ export default function SuppliesTab({
                     )}
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 15 }}>{sup.name}</div>
+                      {(sup.batchNo || sup.barcode) && (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                          {sup.batchNo && <span>Lô: <strong>{sup.batchNo}</strong></span>}
+                          {sup.batchNo && sup.barcode && ' • '}
+                          {sup.barcode && <span>Mã: <strong>{sup.barcode}</strong></span>}
+                        </div>
+                      )}
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                         <span>
                           Giá nhập: <strong className="tabular-nums" style={{ color: 'var(--danger)' }}>{importKg > 0 ? `${formatVND(importKg)}/kg` : 'Chưa nhập'}</strong>
@@ -353,6 +406,16 @@ export default function SuppliesTab({
                           {isLow && <AlertTriangle size={12} />}
                           {isLow ? 'Sắp hết hàng' : 'Đủ dùng'}
                         </span>
+                        {isExpiring && (
+                          <span className="badge badge-danger">
+                            {expDays <= 0 ? 'Đã hết hạn' : `HSD còn ${expDays} ngày`}
+                          </span>
+                        )}
+                        {isSlow && (
+                          <span className="badge" style={{ background: '#FEF3C7', color: '#92400E' }}>
+                            Tồn {daysInStock} ngày (Cần xả)
+                          </span>
+                        )}
                         <button
                           className="btn btn-ghost btn-sm"
                           style={{ padding: '2px 6px', fontSize: 12 }}
@@ -476,6 +539,35 @@ export default function SuppliesTab({
                     placeholder="Chai"
                     value={supForm.unit}
                     onChange={(e) => setSupForm({ ...supForm, unit: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Mã vạch</label>
+                  <input
+                    className="form-input"
+                    placeholder="VD: 893..."
+                    value={supForm.barcode}
+                    onChange={(e) => setSupForm({ ...supForm, barcode: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Số lô</label>
+                  <input
+                    className="form-input"
+                    placeholder="VD: LO-2026"
+                    value={supForm.batchNo}
+                    onChange={(e) => setSupForm({ ...supForm, batchNo: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Hạn sử dụng</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    value={supForm.expiryDate}
+                    onChange={(e) => setSupForm({ ...supForm, expiryDate: e.target.value })}
                   />
                 </div>
               </div>

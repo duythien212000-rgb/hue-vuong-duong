@@ -31,7 +31,10 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Truck,
   User,
+  Users,
+  WifiOff,
   X,
 } from 'lucide-react';
 import logoImg from './assets/logo.jpg';
@@ -75,6 +78,8 @@ import OverviewTab from './components/OverviewTab';
 import PosTab from './components/PosTab';
 import BankLedgerTab from './components/BankLedgerTab';
 import BankSyncTab from './components/BankSyncTab';
+import CustomersTab from './components/CustomersTab';
+import ShippingTab from './components/ShippingTab';
 import SuppliesTab from './components/SuppliesTab';
 import SettingsTab from './components/SettingsTab';
 import ThemeTab from './components/ThemeTab';
@@ -85,6 +90,8 @@ const NAV_ITEMS = [
   { id: 'bank', label: 'Tiền vào TK', icon: Building2 },
   { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText },
   { id: 'supplies', label: 'Kho & Giá nhập', icon: Package },
+  { id: 'customers', label: 'Khách hàng', icon: Users },
+  { id: 'shipping', label: 'Giao hàng COD', icon: Truck },
   { id: 'settings', label: 'Cài đặt', icon: Settings },
   { id: 'theme', label: 'Giao diện', icon: Palette },
 ];
@@ -186,6 +193,10 @@ export default function App() {
   const [supplies, setSupplies] = useState(
     DEFAULT_SUPPLIES.map((s, idx) => ({ ...s, id: `preview-p-${idx}` }))
   );
+  const [customers, setCustomers] = useState([]);
+  const [shipments, setShipments] = useState([]);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [offlineCount, setOfflineCount] = useState(0);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [toast, setToast] = useState(null);
@@ -261,10 +272,58 @@ export default function App() {
       if (Array.isArray(state.supplies)) setSupplies(state.supplies);
       if (Array.isArray(state.transfers)) setTransfers(state.transfers);
       if (Array.isArray(state.expenses)) setExpenses(state.expenses);
+      if (Array.isArray(state.customers)) setCustomers(state.customers);
+      if (Array.isArray(state.shipments)) setShipments(state.shipments);
     } catch (err) {
       console.error('Load local shop state error:', err);
     }
   };
+
+  // Online / Offline listener + auto-sync offline queue
+  useEffect(() => {
+    const syncOfflineQueue = async () => {
+      const uid = user?.uid;
+      if (!uid || uid === 'demo-local' || !navigator.onLine || isFirebaseConfigured) return;
+      const key = `hvd_offline_queue_${uid}`;
+      try {
+        const queue = JSON.parse(localStorage.getItem(key) || '[]');
+        if (!Array.isArray(queue) || queue.length === 0) {
+          setOfflineCount(0);
+          return;
+        }
+        const remaining = [];
+        let synced = 0;
+        for (const order of queue) {
+          try {
+            const res = await localApi('/api/local/transfers', 'POST', order);
+            setTransfers((prev) => [res.item, ...prev.filter((t) => t.id !== order.localTempId)]);
+            synced++;
+          } catch {
+            remaining.push(order);
+          }
+        }
+        localStorage.setItem(key, JSON.stringify(remaining));
+        setOfflineCount(remaining.length);
+        if (synced > 0) showToast(`Đã đồng bộ ${synced} đơn bán hàng offline lên máy chủ!`);
+      } catch {
+        // ignore storage parse error
+      }
+    };
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      syncOfflineQueue();
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    syncOfflineQueue();
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [user]);
 
   // Auth + Scoped Firestore Listeners
   useEffect(() => {
@@ -285,6 +344,8 @@ export default function App() {
           });
         }
         if (Array.isArray(state.expenses)) setExpenses(state.expenses);
+        if (Array.isArray(state.customers)) setCustomers(state.customers);
+        if (Array.isArray(state.shipments)) setShipments(state.shipments);
       } catch {
         // ignore transient polling errors
       }
@@ -512,29 +573,85 @@ export default function App() {
     }
   };
 
+  const applyOrderSideEffects = async (u, order) => {
+    // 1. Auto-deduct stock for prescription/product ingredients
+    if (Array.isArray(order.deductItems) && order.deductItems.length > 0) {
+      for (const d of order.deductItems) {
+        const sup = supplies.find(
+          (s) => s.name.trim().toLowerCase() === String(d.name || '').trim().toLowerCase()
+        );
+        if (sup) {
+          const nextStock = Math.max(0, Math.round((Number(sup.stock) || 0) - (Number(d.grams) || 0)));
+          await handleUpdateSupplyStock(sup.id, nextStock).catch(() => {});
+        }
+      }
+    }
+    // 2. Auto-upsert Customer CRM if phone provided
+    const cleanPhone = String(order.customerPhone || '').replace(/\D/g, '');
+    if (cleanPhone.length >= 8 && u && u.uid !== 'demo-local' && !isFirebaseConfigured) {
+      const existing = customers.find((c) => (c.phone || '').replace(/\D/g, '') === cleanPhone);
+      const addedSpent = Number(order.amount) || 0;
+      if (existing) {
+        const nextSpent = (Number(existing.totalSpent) || 0) + addedSpent;
+        await handleSaveCustomer(existing.id, {
+          name: order.customerName || existing.name,
+          totalSpent: nextSpent,
+          ordersCount: (Number(existing.ordersCount) || 0) + 1,
+          points: Math.floor(nextSpent / 10000),
+          updatedAt: new Date().toISOString(),
+        }).catch(() => {});
+      } else {
+        await handleSaveCustomer(null, {
+          name: order.customerName || 'Khách hàng',
+          phone: order.customerPhone.trim(),
+          totalSpent: addedSpent,
+          ordersCount: 1,
+          returnedCount: 0,
+          points: Math.floor(addedSpent / 10000),
+          updatedAt: new Date().toISOString(),
+        }).catch(() => {});
+      }
+    }
+  };
+
   // Actions
   const handleCompleteTransfer = async (order) => {
     const u = await ensureSignedIn();
     if (!u) return false;
+    const { deductItems, ...cleanOrder } = order;
     const item = {
       id: `demo-tr-${Date.now()}`,
       ownerId: u.uid,
-      ...order,
+      ...cleanOrder,
       createdAt: new Date().toISOString(),
     };
     if (!isFirebaseConfigured) {
       if (u.uid !== 'demo-local') {
+        const saveOffline = () => {
+          const key = `hvd_offline_queue_${u.uid}`;
+          const prevQ = JSON.parse(localStorage.getItem(key) || '[]');
+          const queued = { ...cleanOrder, localTempId: item.id, createdAt: item.createdAt };
+          localStorage.setItem(key, JSON.stringify([...prevQ, queued]));
+          setOfflineCount(prevQ.length + 1);
+          setTransfers((prev) => [item, ...prev]);
+          showToast('Mất mạng: Đã lưu đơn vào máy, sẽ tự đồng bộ khi có Internet!');
+        };
+        if (!navigator.onLine) {
+          saveOffline();
+          return true;
+        }
         try {
           const res = await localApi('/api/local/transfers', 'POST', {
-            ...order,
-            createdAt: new Date().toISOString(),
+            ...cleanOrder,
+            createdAt: item.createdAt,
           });
           setTransfers((prev) => [res.item, ...prev]);
-          showToast('Đã lưu tiền chuyển khoản vào máy chủ!');
+          await applyOrderSideEffects(u, order);
+          showToast('Đã lưu đơn, trừ tồn kho & cập nhật CRM!');
           return true;
         } catch {
-          showToast('Không thể lưu giao dịch');
-          return false;
+          saveOffline();
+          return true;
         }
       }
       setTransfers((prev) => [item, ...prev]);
@@ -544,14 +661,79 @@ export default function App() {
     try {
       await addDoc(collection(db, 'transfers'), {
         ownerId: u.uid,
-        ...order,
+        ...cleanOrder,
         createdAt: new Date().toISOString(),
       });
+      await applyOrderSideEffects(u, order);
       showToast('Đã cộng tiền chuyển khoản vào tài khoản!');
       return true;
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'transfers');
       return false;
+    }
+  };
+
+  const handleSaveCustomer = async (id, data) => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    if (!isFirebaseConfigured) {
+      if (u.uid === 'demo-local') {
+        if (!id) setCustomers((prev) => [{ id: `demo-cust-${Date.now()}`, ...data }, ...prev]);
+        else setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, ...data } : c)));
+      } else if (!id) {
+        const res = await localApi('/api/local/customers', 'POST', data);
+        setCustomers((prev) => [res.item, ...prev]);
+      } else {
+        const res = await localApi(`/api/local/customers/${id}`, 'PUT', data);
+        setCustomers((prev) => prev.map((c) => (c.id === id ? res.item : c)));
+      }
+      showToast(id ? 'Đã cập nhật khách hàng!' : 'Đã thêm khách hàng mới!');
+    }
+  };
+
+  const handleDeleteCustomer = async (id) => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    if (!isFirebaseConfigured) {
+      if (u.uid !== 'demo-local') await localApi(`/api/local/customers/${id}`, 'DELETE');
+      setCustomers((prev) => prev.filter((c) => c.id !== id));
+      showToast('Đã xóa hồ sơ khách hàng');
+    }
+  };
+
+  const handleSaveShipment = async (id, data) => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    if (!isFirebaseConfigured) {
+      if (u.uid === 'demo-local') {
+        if (!id) setShipments((prev) => [{ id: `demo-ship-${Date.now()}`, ...data }, ...prev]);
+        else setShipments((prev) => prev.map((s) => (s.id === id ? { ...s, ...data } : s)));
+      } else if (!id) {
+        const res = await localApi('/api/local/shipments', 'POST', data);
+        setShipments((prev) => [res.item, ...prev]);
+      } else {
+        const prevShip = shipments.find((s) => s.id === id);
+        const res = await localApi(`/api/local/shipments/${id}`, 'PUT', data);
+        setShipments((prev) => prev.map((s) => (s.id === id ? res.item : s)));
+        if (data.status === 'returned' && prevShip?.status !== 'returned' && prevShip?.customerPhone) {
+          const clean = prevShip.customerPhone.replace(/\D/g, '');
+          const cust = customers.find((c) => (c.phone || '').replace(/\D/g, '') === clean);
+          if (cust) {
+            await handleSaveCustomer(cust.id, { returnedCount: (Number(cust.returnedCount) || 0) + 1 }).catch(() => {});
+          }
+        }
+      }
+      showToast(id ? 'Đã cập nhật vận đơn!' : 'Đã tạo vận đơn mới!');
+    }
+  };
+
+  const handleDeleteShipment = async (id) => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    if (!isFirebaseConfigured) {
+      if (u.uid !== 'demo-local') await localApi(`/api/local/shipments/${id}`, 'DELETE');
+      setShipments((prev) => prev.filter((s) => s.id !== id));
+      showToast('Đã xóa vận đơn');
     }
   };
 
@@ -2036,6 +2218,27 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
+        {(!isOnline || offlineCount > 0) && (
+          <div
+            className="card"
+            style={{
+              marginBottom: 14,
+              background: '#FEF3C7',
+              borderColor: '#F59E0B',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: '#92400E',
+            }}
+          >
+            <WifiOff size={18} />
+            {!isOnline
+              ? `Đang mất kết nối mạng — Chế độ bán hàng Offline đang bật (${offlineCount} đơn chờ đồng bộ).`
+              : `Đang có ${offlineCount} đơn bán hàng Offline chờ đồng bộ lên máy chủ...`}
+          </div>
+        )}
         {popupFallbackUrl && (
           <div
             className="card"
@@ -2083,6 +2286,7 @@ export default function App() {
             settings={settings}
             services={services}
             supplies={supplies}
+            customers={customers}
             onSaveService={handleSaveService}
             onDeleteService={handleDeleteService}
             onCompleteTransfer={handleCompleteTransfer}
@@ -2124,6 +2328,27 @@ export default function App() {
             onUpdateSupplyStock={handleUpdateSupplyStock}
             onSaveSupplyItem={handleSaveSupplyItem}
             onDeleteSupplyItem={handleDeleteSupplyItem}
+            onRequestConfirm={setConfirmDialog}
+          />
+        )}
+        {activeTab === 'customers' && (
+          <CustomersTab
+            customers={customers}
+            onSaveCustomer={handleSaveCustomer}
+            onDeleteCustomer={handleDeleteCustomer}
+            onCopy={handleCopy}
+            onRequestConfirm={setConfirmDialog}
+          />
+        )}
+        {activeTab === 'shipping' && (
+          <ShippingTab
+            settings={settings}
+            shipments={shipments}
+            customers={customers}
+            transfers={transfers}
+            expenses={expenses}
+            onSaveShipment={handleSaveShipment}
+            onDeleteShipment={handleDeleteShipment}
             onRequestConfirm={setConfirmDialog}
           />
         )}

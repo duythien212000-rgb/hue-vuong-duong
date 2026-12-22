@@ -1,0 +1,361 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  PackageCheck,
+  Plus,
+  Printer,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-react';
+import {
+  estimateShippingQuotes,
+  formatDots,
+  formatMoneyInputValue,
+  formatVND,
+  parseMoney,
+  printBatchShippingLabels,
+} from '../data/store';
+
+const STATUS_LABELS = {
+  pending: { label: 'Chờ lấy hàng', bg: '#FEF3C7', color: '#92400E' },
+  shipping: { label: 'Đang giao (COD)', bg: '#E0F2FE', color: '#0369A1' },
+  delivered: { label: 'Đã đối soát COD', bg: '#DCFCE7', color: '#166534' },
+  returned: { label: 'Hoàn / Bom hàng', bg: '#FEE2E2', color: '#B91C1C' },
+};
+
+export default function ShippingTab({
+  settings,
+  shipments = [],
+  customers = [],
+  transfers = [],
+  expenses = [],
+  onSaveShipment,
+  onDeleteShipment,
+  onRequestConfirm,
+}) {
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState({
+    customerName: '',
+    customerPhone: '',
+    address: '',
+    itemsSummary: 'Thuốc thang Đông y',
+    weightGram: 500,
+    zone: 'inter',
+    carrier: 'GHTK',
+    shippingFee: '28.000',
+    codAmount: '',
+    platformFee: '',
+    status: 'pending',
+  });
+
+  const quotes = useMemo(
+    () => estimateShippingQuotes(form.weightGram, form.zone),
+    [form.weightGram, form.zone]
+  );
+
+  const phoneRisk = useMemo(() => {
+    const clean = form.customerPhone.replace(/\D/g, '');
+    if (clean.length < 8) return null;
+    const cust = customers.find((c) => (c.phone || '').replace(/\D/g, '') === clean);
+    if (cust && (Number(cust.returnedCount) || 0) > 0) return cust.returnedCount;
+    const prevReturns = shipments.filter(
+      (s) => (s.customerPhone || '').replace(/\D/g, '') === clean && s.status === 'returned'
+    ).length;
+    return prevReturns > 0 ? prevReturns : null;
+  }, [form.customerPhone, customers, shipments]);
+
+  const codStats = useMemo(() => {
+    const pendingCod = shipments
+      .filter((s) => s.status === 'pending' || s.status === 'shipping')
+      .reduce((sum, s) => sum + (Number(s.codAmount) || 0), 0);
+    const settledCod = shipments
+      .filter((s) => s.status === 'delivered')
+      .reduce((sum, s) => sum + (Number(s.codAmount) || 0), 0);
+    const totalShipAndPlatform = shipments.reduce(
+      (sum, s) => sum + (Number(s.shippingFee) || 0) + (Number(s.platformFee) || 0),
+      0
+    );
+    const bankRevenue = transfers.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const netProfit = bankRevenue + settledCod - totalShipAndPlatform - totalExpenses;
+    return { pendingCod, settledCod, totalShipAndPlatform, bankRevenue, totalExpenses, netProfit };
+  }, [shipments, transfers, expenses]);
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    if (!form.customerName.trim()) return;
+    await onSaveShipment(null, {
+      trackingCode: `HVD${Math.floor(100000 + Math.random() * 900000)}`,
+      customerName: form.customerName.trim(),
+      customerPhone: form.customerPhone.trim(),
+      address: form.address.trim(),
+      itemsSummary: form.itemsSummary.trim() || 'Thuốc thang Đông y',
+      weightGram: Number(form.weightGram) || 500,
+      carrier: form.carrier,
+      shippingFee: parseMoney(form.shippingFee),
+      codAmount: parseMoney(form.codAmount),
+      platformFee: parseMoney(form.platformFee),
+      status: form.status,
+      createdAt: new Date().toISOString(),
+    });
+    setModalOpen(false);
+    setForm((prev) => ({ ...prev, customerName: '', customerPhone: '', address: '', codAmount: '' }));
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2 className="page-title">Giao hàng, So sánh cước &amp; Đối soát COD</h2>
+          <p className="page-subtitle">
+            So sánh phí GHTK/GHN/J&amp;T/Viettel Post, in hàng loạt phiếu gửi, cảnh báo bom hàng &amp; tính lãi ròng
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {selectedIds.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                printBatchShippingLabels(
+                  shipments.filter((s) => selectedIds.includes(s.id)),
+                  settings.shopName
+                )
+              }
+            >
+              <Printer size={15} /> In {selectedIds.length} phiếu đã chọn
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
+            <Plus size={16} /> Tạo vận đơn mới
+          </button>
+        </div>
+      </div>
+
+      {/* COD & Net Profit Summary */}
+      <div className="stats-grid" style={{ marginBottom: 16 }}>
+        <div className="card">
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>COD đang chờ đối soát</div>
+          <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: '#B45309', marginTop: 4 }}>
+            {formatVND(codStats.pendingCod)}
+          </div>
+        </div>
+        <div className="card">
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>COD đã nhận về</div>
+          <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 4 }}>
+            {formatVND(codStats.settledCod)}
+          </div>
+        </div>
+        <div className="card">
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Phí ship + Phí sàn</div>
+          <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--danger)', marginTop: 4 }}>
+            -{formatVND(codStats.totalShipAndPlatform)}
+          </div>
+        </div>
+        <div className="card">
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Lãi ròng (CK + COD - Ship - Chi)</div>
+          <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: codStats.netProfit >= 0 ? 'var(--success)' : 'var(--danger)', marginTop: 4 }}>
+            {formatVND(codStats.netProfit)}
+          </div>
+        </div>
+      </div>
+
+      {shipments.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+          Chưa có vận đơn nào. Bấm <strong>Tạo vận đơn mới</strong> để so sánh giá cước và in phiếu gửi hàng loạt.
+        </div>
+      ) : (
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={selectedIds.length === shipments.length && shipments.length > 0}
+                onChange={(e) => setSelectedIds(e.target.checked ? shipments.map((s) => s.id) : [])}
+              />
+              Chọn tất cả ({shipments.length} đơn)
+            </label>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {shipments.map((s) => {
+              const st = STATUS_LABELS[s.status] || STATUS_LABELS.pending;
+              return (
+                <div
+                  key={s.id}
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border-hairline)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 230 }}>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(s.id)}
+                      onChange={() => toggleSelect(s.id)}
+                      style={{ marginTop: 4 }}
+                    />
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <strong>{s.customerName}</strong>
+                        <span className="tabular-nums" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{s.customerPhone}</span>
+                        <span className="badge badge-info">{s.carrier}</span>
+                        <span className="badge" style={{ background: st.bg, color: st.color }}>{st.label}</span>
+                      </div>
+                      <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
+                        {s.address || 'Chưa nhập địa chỉ'} • {s.itemsSummary} ({formatDots(s.weightGram || 500)}g)
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                        Mã: <code>{s.trackingCode}</code> • COD: <strong>{formatVND(s.codAmount || 0)}</strong> • Ship: {formatVND(s.shippingFee || 0)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <select
+                      className="form-select"
+                      style={{ padding: '4px 8px', fontSize: 12.5, width: 'auto' }}
+                      value={s.status || 'pending'}
+                      onChange={(e) => onSaveShipment(s.id, { status: e.target.value })}
+                    >
+                      <option value="pending">Chờ lấy hàng</option>
+                      <option value="shipping">Đang giao (COD)</option>
+                      <option value="delivered">Đã đối soát COD</option>
+                      <option value="returned">Hoàn / Bom hàng</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ color: 'var(--danger)' }}
+                      onClick={() =>
+                        onRequestConfirm({
+                          title: 'Xóa vận đơn',
+                          message: `Xóa vận đơn ${s.trackingCode}?`,
+                          confirmLabel: 'Xóa',
+                          onConfirm: () => onDeleteShipment(s.id),
+                        })
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {modalOpen && (
+        <div className="modal-backdrop" onClick={() => setModalOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 540 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Tạo vận đơn &amp; So sánh giá ship</h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setModalOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleCreate}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Tên người nhận *</label>
+                  <input className="form-input" required value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Số điện thoại</label>
+                  <input className="form-input tabular-nums" value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} />
+                </div>
+              </div>
+
+              {phoneRisk && (
+                <div style={{ marginBottom: 10, padding: '8px 10px', borderRadius: 8, background: '#FEF2F2', color: '#B91C1C', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <AlertTriangle size={15} /> CẢNH BÁO BOM HÀNG: SĐT này từng hoàn {phoneRisk} đơn! Nên yêu cầu cọc trước.
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label">Địa chỉ giao hàng</label>
+                <input className="form-input" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Khối lượng (gram)</label>
+                  <input type="number" className="form-input tabular-nums" value={form.weightGram} onChange={(e) => setForm({ ...form, weightGram: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Tuyến giao</label>
+                  <select className="form-select" value={form.zone} onChange={(e) => setForm({ ...form, zone: e.target.value })}>
+                    <option value="local">Nội tỉnh</option>
+                    <option value="inter">Liên tỉnh</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: 'var(--bg-subtle)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Truck size={14} color="var(--brand-primary)" /> So sánh giá cước ước tính (chọn hãng rẻ nhất):
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  {quotes.map((q, idx) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => setForm({ ...form, carrier: q.id, shippingFee: formatDots(q.fee) })}
+                      style={{
+                        textAlign: 'left',
+                        padding: '7px 9px',
+                        borderRadius: 6,
+                        border: form.carrier === q.id ? '2px solid var(--brand-primary)' : '1px solid var(--border-hairline)',
+                        background: '#fff',
+                        cursor: 'pointer',
+                        fontSize: 12,
+                      }}
+                    >
+                      <div style={{ fontWeight: 700 }}>
+                        {q.id} {idx === 0 && <span style={{ color: 'var(--success)' }}>(Rẻ nhất)</span>}
+                      </div>
+                      <div className="tabular-nums">{formatVND(q.fee)} • {q.eta}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Tiền thu hộ COD</label>
+                  <input className="form-input tabular-nums" value={form.codAmount} onChange={(e) => setForm({ ...form, codAmount: formatMoneyInputValue(e.target.value) })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Phí ship</label>
+                  <input className="form-input tabular-nums" value={form.shippingFee} onChange={(e) => setForm({ ...form, shippingFee: formatMoneyInputValue(e.target.value) })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Phí sàn / QC</label>
+                  <input className="form-input tabular-nums" value={form.platformFee} onChange={(e) => setForm({ ...form, platformFee: formatMoneyInputValue(e.target.value) })} />
+                </div>
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                <PackageCheck size={16} /> Tạo vận đơn
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
