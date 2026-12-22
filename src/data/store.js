@@ -172,7 +172,6 @@ export const EXPENSE_CATEGORIES = [
   'Bao bì & Sắc thuốc',
   'Trang thiết bị',
   'Điện nước & Mặt bằng',
-  'Khác',
 ];
 
 export const DEFAULT_SETTINGS = {
