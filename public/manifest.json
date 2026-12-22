@@ -1,0 +1,18 @@
+{
+  "name": "Nhà thuốc Đông y Huệ Vương Đường",
+  "short_name": "Huệ Vương Đường",
+  "description": "Ứng dụng quản lý nhà thuốc Đông y Huệ Vương Đường — kê đơn, tính giá bài thuốc theo trọng lượng khô, giá nhập dược liệu và theo dõi chuyển khoản.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#2B5B32",
+  "icons": [
+    {
+      "src": "/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

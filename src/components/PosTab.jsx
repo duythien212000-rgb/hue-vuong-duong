@@ -1,0 +1,1225 @@
+import React, { useMemo, useState } from 'react';
+import {
+  BookmarkPlus,
+  Calculator,
+  CheckCircle2,
+  Copy,
+  Edit3,
+  Minus,
+  Plus,
+  QrCode,
+  Receipt,
+  Scale,
+  Trash2,
+  User,
+  X,
+} from 'lucide-react';
+import {
+  SERVICE_CATEGORIES,
+  VIETQR_BANKS,
+  calcDryWeightPrice,
+  formatDots,
+  formatMoneyInputValue,
+  formatVND,
+  getVietQRUrl,
+  parseMoney,
+} from '../data/store';
+
+export default function PosTab({
+  settings,
+  services,
+  supplies = [],
+  onSaveService,
+  onDeleteService,
+  onCompleteTransfer,
+  onCopy,
+  onRequestConfirm,
+}) {
+  const [posMode, setPosMode] = useState('menu'); // 'menu' | 'prescription'
+  const [cart, setCart] = useState([]);
+  const [customerName, setCustomerName] = useState('');
+  const [discountInput, setDiscountInput] = useState('');
+  const [showQRModal, setShowQRModal] = useState(false);
+  const [showDirectModal, setShowDirectModal] = useState(false);
+  const [directAmt, setDirectAmt] = useState('');
+  const [directRef, setDirectRef] = useState('');
+  const [qrRef, setQrRef] = useState('');
+
+  // Add/Edit service modal
+  const [editingService, setEditingService] = useState(null);
+  const [srvForm, setSrvForm] = useState({
+    name: '',
+    duration: '100g khô',
+    price: '',
+    importPrice: '',
+    dryWeight: '',
+    category: SERVICE_CATEGORIES[0],
+    ingredients: [],
+  });
+
+  // Prescription (Kê đơn & Tính giá theo trọng lượng khô) state
+  const [rxName, setRxName] = useState('');
+  const [rxThangCount, setRxThangCount] = useState(1);
+  const [rxPricingMode, setRxPricingMode] = useState('herb'); // 'herb' | 'markup' | 'flat_gram'
+  const [rxMarkupPct, setRxMarkupPct] = useState(60);
+  const [rxFlatPerGram, setRxFlatPerGram] = useState('1.000');
+  const [rxPrepFeePerThang, setRxPrepFeePerThang] = useState('');
+  const [selectedSupplyId, setSelectedSupplyId] = useState('');
+  const [rxItems, setRxItems] = useState([]);
+
+  const addToCart = (srv) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === srv.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.id === srv.id ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      return [...prev, { ...srv, qty: 1 }];
+    });
+  };
+
+  const updateQty = (id, delta) => {
+    setCart((prev) =>
+      prev
+        .map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item))
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const subtotal = useMemo(
+    () => cart.reduce((sum, item) => sum + item.price * item.qty, 0),
+    [cart]
+  );
+
+  const discountNum = parseMoney(discountInput);
+  const finalTotal = Math.max(0, subtotal - discountNum);
+
+  const serviceSummary = cart
+    .map((c) => (c.qty > 1 ? `${c.qty}x ${c.name}` : c.name))
+    .join(', ');
+
+  const transferNote = useMemo(() => {
+    const cleanCustomer = customerName.trim().toUpperCase().replace(/[^A-Z0-9 ]/g, '');
+    return cleanCustomer ? `HUE VUONG DUONG ${cleanCustomer}` : 'HUE VUONG DUONG THUOC';
+  }, [customerName]);
+
+  // Prescription calculations
+  const addSupplyToRx = (supplyId) => {
+    const sup = supplies.find((s) => s.id === supplyId);
+    if (!sup) return;
+    setRxItems((prev) => {
+      const existing = prev.find((i) => i.supplyId === sup.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.supplyId === sup.id ? { ...i, gramsPerThang: (Number(i.gramsPerThang) || 0) + 10 } : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          rowId: `rx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          supplyId: sup.id,
+          name: sup.name,
+          gramsPerThang: 12,
+          importPricePerKg: Number(sup.importPricePerKg) || 0,
+          sellPricePerKg: Number(sup.sellPricePerKg) || 0,
+        },
+      ];
+    });
+    setSelectedSupplyId('');
+  };
+
+  const addCustomHerbToRx = () => {
+    setRxItems((prev) => [
+      ...prev,
+      {
+        rowId: `rx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        supplyId: '',
+        name: '',
+        gramsPerThang: 10,
+        importPricePerKg: 0,
+        sellPricePerKg: 0,
+      },
+    ]);
+  };
+
+  const updateRxItem = (rowId, patch) => {
+    setRxItems((prev) => prev.map((i) => (i.rowId === rowId ? { ...i, ...patch } : i)));
+  };
+
+  const removeRxItem = (rowId) => {
+    setRxItems((prev) => prev.filter((i) => i.rowId !== rowId));
+  };
+
+  const rxSummary = useMemo(() => {
+    const thang = Math.max(1, Number(rxThangCount) || 1);
+    const gramsPerThang = rxItems.reduce((s, i) => s + (Number(i.gramsPerThang) || 0), 0);
+    const totalGrams = gramsPerThang * thang;
+
+    const importPerThang = rxItems.reduce(
+      (s, i) => s + calcDryWeightPrice(i.gramsPerThang, i.importPricePerKg),
+      0
+    );
+    const totalImport = importPerThang * thang;
+
+    const prepFeePerThang = parseMoney(rxPrepFeePerThang);
+    let herbSellPerThang = 0;
+
+    if (rxPricingMode === 'herb') {
+      herbSellPerThang = rxItems.reduce((s, i) => {
+        const sellKg = Number(i.sellPricePerKg) || 0;
+        const fallbackKg = sellKg > 0 ? sellKg : Math.round((Number(i.importPricePerKg) || 0) * (1 + (Number(rxMarkupPct) || 0) / 100));
+        return s + calcDryWeightPrice(i.gramsPerThang, fallbackKg);
+      }, 0);
+    } else if (rxPricingMode === 'markup') {
+      herbSellPerThang = Math.round(importPerThang * (1 + (Number(rxMarkupPct) || 0) / 100));
+    } else {
+      const flatPerG = parseMoney(rxFlatPerGram);
+      herbSellPerThang = Math.round(gramsPerThang * flatPerG);
+    }
+
+    const sellPerThang = herbSellPerThang + prepFeePerThang;
+    const totalSell = sellPerThang * thang;
+    const profit = totalSell - totalImport;
+
+    return {
+      thang,
+      gramsPerThang,
+      totalGrams,
+      importPerThang,
+      totalImport,
+      sellPerThang,
+      totalSell,
+      profit,
+    };
+  }, [rxItems, rxThangCount, rxPricingMode, rxMarkupPct, rxFlatPerGram, rxPrepFeePerThang]);
+
+  const addPrescriptionToCart = () => {
+    if (rxItems.length === 0 || rxSummary.totalSell <= 0) return;
+    const title = rxName.trim() || 'Đơn thuốc thang';
+    const herbList = rxItems
+      .filter((i) => i.name.trim())
+      .map((i) => `${i.name.trim()} ${i.gramsPerThang}g`)
+      .join(', ');
+    const itemName = `${title} (${rxSummary.thang} thang • ${formatDots(rxSummary.totalGrams)}g khô)${herbList ? ` [${herbList}]` : ''}`;
+
+    setCart((prev) => [
+      ...prev,
+      {
+        id: `rx-cart-${Date.now()}`,
+        name: itemName.slice(0, 140),
+        price: rxSummary.sellPerThang,
+        qty: rxSummary.thang,
+      },
+    ]);
+  };
+
+  const savePrescriptionAsTemplate = async () => {
+    if (!rxName.trim() || rxSummary.sellPerThang <= 0) return;
+    await onSaveService(null, {
+      name: `${rxName.trim()} (1 thang)`,
+      duration: `${formatDots(rxSummary.gramsPerThang)}g khô`,
+      price: rxSummary.sellPerThang,
+      importPrice: rxSummary.importPerThang,
+      dryWeight: rxSummary.gramsPerThang,
+      category: 'Thuốc thang',
+      ingredients: rxItems
+        .filter((i) => i.name.trim())
+        .map((i) => ({
+          name: i.name.trim(),
+          grams: Number(i.gramsPerThang) || 0,
+          importPricePerKg: Number(i.importPricePerKg) || 0,
+          sellPricePerKg: Number(i.sellPricePerKg) || 0,
+        })),
+    });
+    setPosMode('menu');
+  };
+
+  const qrUrl = getVietQRUrl({
+    bankId: settings.bankId,
+    accountNumber: settings.accountNumber,
+    accountName: settings.accountName,
+    amount: finalTotal,
+    addInfo: transferNote,
+  });
+
+  const bankInfo = VIETQR_BANKS.find((b) => b.id === settings.bankId);
+
+  const openDirectConfirm = () => {
+    if (cart.length === 0 || finalTotal <= 0) return;
+    setDirectAmt(formatDots(finalTotal));
+    setDirectRef('');
+    setShowDirectModal(true);
+  };
+
+  const submitDirectConfirm = async (e) => {
+    e.preventDefault();
+    const amt = parseMoney(directAmt) || finalTotal;
+    const ok = await onCompleteTransfer({
+      amount: amt,
+      customerName: customerName.trim() || 'Khách chuyển khoản',
+      serviceName: serviceSummary,
+      transferContent: transferNote,
+      bankRef: directRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+      source: 'manual',
+    });
+    if (ok !== false) {
+      setCart([]);
+      setCustomerName('');
+      setDiscountInput('');
+      setShowDirectModal(false);
+    }
+  };
+
+  const finalizeQRPayment = async () => {
+    const ok = await onCompleteTransfer({
+      amount: finalTotal,
+      customerName: customerName.trim() || 'Khách chuyển khoản',
+      serviceName: serviceSummary,
+      transferContent: transferNote,
+      bankRef: qrRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+      source: 'manual',
+    });
+    if (ok !== false) {
+      setCart([]);
+      setCustomerName('');
+      setDiscountInput('');
+      setQrRef('');
+      setShowQRModal(false);
+    }
+  };
+
+  const openAddService = () => {
+    setEditingService('new');
+    setSrvForm({
+      name: '',
+      duration: '100g khô',
+      price: '',
+      importPrice: '',
+      dryWeight: '',
+      category: SERVICE_CATEGORIES[0],
+      ingredients: [],
+    });
+  };
+
+  const openEditService = (e, srv) => {
+    e.stopPropagation();
+    setEditingService(srv.id);
+    setSrvForm({
+      name: srv.name,
+      duration: srv.duration || '100g khô',
+      price: formatDots(srv.price),
+      importPrice: srv.importPrice ? formatDots(srv.importPrice) : '',
+      dryWeight: srv.dryWeight ? String(srv.dryWeight) : '',
+      category: srv.category || SERVICE_CATEGORIES[0],
+      ingredients: Array.isArray(srv.ingredients) ? srv.ingredients.map((i) => ({ ...i })) : [],
+    });
+  };
+
+  const recalcSrvFromIngredients = (nextIngredients, prevForm) => {
+    if (!nextIngredients || nextIngredients.length === 0) {
+      return { ...prevForm, ingredients: [] };
+    }
+    const totalGrams = nextIngredients.reduce((s, i) => s + (Number(i.grams) || 0), 0);
+    const totalImport = nextIngredients.reduce(
+      (s, i) => s + calcDryWeightPrice(i.grams, i.importPricePerKg),
+      0
+    );
+    const totalSell = nextIngredients.reduce(
+      (s, i) => s + calcDryWeightPrice(i.grams, i.sellPricePerKg),
+      0
+    );
+    return {
+      ...prevForm,
+      ingredients: nextIngredients,
+      dryWeight: String(totalGrams),
+      duration: `${formatDots(totalGrams)}g khô`,
+      importPrice: totalImport > 0 ? formatDots(totalImport) : prevForm.importPrice,
+      price: totalSell > 0 ? formatDots(totalSell) : prevForm.price,
+    };
+  };
+
+  const addSupplyToSrv = (supplyId) => {
+    const sup = supplies.find((s) => s.id === supplyId);
+    if (!sup) return;
+    setSrvForm((prev) => {
+      const next = [
+        ...(prev.ingredients || []),
+        {
+          name: sup.name,
+          grams: 15,
+          importPricePerKg: Number(sup.importPricePerKg) || 0,
+          sellPricePerKg: Number(sup.sellPricePerKg) || 0,
+        },
+      ];
+      return recalcSrvFromIngredients(next, prev);
+    });
+  };
+
+  const addCustomHerbToSrv = () => {
+    setSrvForm((prev) => ({
+      ...prev,
+      ingredients: [
+        ...(prev.ingredients || []),
+        { name: '', grams: 10, importPricePerKg: 0, sellPricePerKg: 0 },
+      ],
+    }));
+  };
+
+  const updateSrvIngredient = (idx, patch) => {
+    setSrvForm((prev) => {
+      const next = prev.ingredients.map((item, i) => (i === idx ? { ...item, ...patch } : item));
+      return recalcSrvFromIngredients(next, prev);
+    });
+  };
+
+  const removeSrvIngredient = (idx) => {
+    setSrvForm((prev) => {
+      const next = prev.ingredients.filter((_, i) => i !== idx);
+      return recalcSrvFromIngredients(next, prev);
+    });
+  };
+
+  const loadSrvIntoCalculator = () => {
+    setRxName(srvForm.name.replace(/\s*\(1 thang\)\s*$/i, '').trim());
+    setRxThangCount(1);
+    setRxItems(
+      (srvForm.ingredients || []).map((i, idx) => ({
+        rowId: `rx_${Date.now()}_${idx}`,
+        supplyId: '',
+        name: i.name || '',
+        gramsPerThang: Number(i.grams) || 0,
+        importPricePerKg: Number(i.importPricePerKg) || 0,
+        sellPricePerKg: Number(i.sellPricePerKg) || 0,
+      }))
+    );
+    setEditingService(null);
+    setPosMode('prescription');
+  };
+
+  const handleSaveService = async (e) => {
+    e.preventDefault();
+    const price = parseMoney(srvForm.price);
+    if (!srvForm.name.trim() || !price) return;
+    const cleanIngredients = (srvForm.ingredients || [])
+      .filter((i) => i.name.trim())
+      .map((i) => ({
+        name: i.name.trim(),
+        grams: Number(i.grams) || 0,
+        importPricePerKg: Number(i.importPricePerKg) || 0,
+        sellPricePerKg: Number(i.sellPricePerKg) || 0,
+      }));
+    await onSaveService(
+      editingService === 'new' ? null : editingService,
+      {
+        name: srvForm.name.trim(),
+        duration: srvForm.duration.trim() || '1 thang',
+        price,
+        importPrice: parseMoney(srvForm.importPrice),
+        dryWeight: Number(srvForm.dryWeight) || 0,
+        category: srvForm.category,
+        ...(cleanIngredients.length > 0 ? { ingredients: cleanIngredients } : {}),
+      }
+    );
+    setEditingService(null);
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2 className="page-title">Kê đơn &amp; Bán thuốc Đông y</h2>
+          <p className="page-subtitle">Chọn bài thuốc mẫu hoặc tính giá đơn thuốc theo trọng lượng khô (gram)</p>
+        </div>
+        <button className="btn btn-secondary btn-sm" onClick={openAddService}>
+          <Plus size={16} /> Thêm bài thuốc / DV
+        </button>
+      </div>
+
+      <div className="chip-row" style={{ marginBottom: 16 }}>
+        <button
+          className={`chip ${posMode === 'menu' ? 'active' : ''}`}
+          onClick={() => setPosMode('menu')}
+        >
+          Bài thuốc &amp; Dịch vụ ({services.length})
+        </button>
+        <button
+          className={`chip ${posMode === 'prescription' ? 'active' : ''}`}
+          onClick={() => setPosMode('prescription')}
+        >
+          <Calculator size={14} style={{ marginRight: 4, verticalAlign: -2 }} />
+          Tính giá đơn thuốc khô
+        </button>
+      </div>
+
+      <div className="two-col-grid">
+        {posMode === 'menu' ? (
+          /* Service / Remedy Menu */
+          <div className="services-grid">
+            {services.map((srv) => {
+              const inCart = cart.find((c) => c.id === srv.id);
+              return (
+                <div
+                  key={srv.id}
+                  className="card"
+                  onClick={() => addToCart(srv)}
+                  style={{
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    borderColor: inCart ? 'var(--brand-primary)' : 'var(--border-hairline)',
+                    background: inCart ? 'var(--brand-primary-soft)' : 'var(--bg-surface)',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <span className="badge badge-neutral">{srv.category}</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{srv.duration}</span>
+                    </div>
+                    <h4 style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {srv.name}
+                    </h4>
+                    {Array.isArray(srv.ingredients) && srv.ingredients.length > 0 && (
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.4 }}>
+                        {srv.ingredients.map((i) => `${i.name.replace(/\s*\(.*?\)\s*/g, '')} ${i.grams}g`).join(' • ')}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="tabular-nums" style={{ fontWeight: 700, fontSize: 16, color: 'var(--brand-primary)' }}>
+                      {formatVND(srv.price)}
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {inCart && <span className="badge badge-success">({inCart.qty})</span>}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        style={{ padding: '4px 8px', fontSize: 12 }}
+                        onClick={(e) => openEditService(e, srv)}
+                      >
+                        <Edit3 size={12} /> Sửa
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          /* Prescription Dry-Weight Calculator */
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Scale size={18} color="var(--brand-primary)" /> Tính giá bài thuốc theo trọng lượng khô
+              </h3>
+              <span className="badge badge-neutral">Đơn vị: gram (g) khô</span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Tên bài thuốc / Đơn thuốc</label>
+                <input
+                  className="form-input"
+                  placeholder="VD: Bài thuốc Bổ khí dưỡng huyết"
+                  value={rxName}
+                  onChange={(e) => setRxName(e.target.value)}
+                />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Số thang</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '8px 10px' }}
+                    onClick={() => setRxThangCount((c) => Math.max(1, c - 1))}
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <input
+                    type="number"
+                    min="1"
+                    className="form-input tabular-nums"
+                    style={{ textAlign: 'center', fontWeight: 700 }}
+                    value={rxThangCount}
+                    onChange={(e) => setRxThangCount(Math.max(1, Number(e.target.value) || 1))}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '8px 10px' }}
+                    onClick={() => setRxThangCount((c) => c + 1)}
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Add herb from inventory or custom */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                className="form-select"
+                style={{ flex: 1, minWidth: 200 }}
+                value={selectedSupplyId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedSupplyId(id);
+                  if (id) addSupplyToRx(id);
+                }}
+              >
+                <option value="">+ Chọn vị thuốc khô từ kho...</option>
+                {supplies.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} — Nhập: {s.importPricePerKg ? `${formatDots(Math.round(s.importPricePerKg / 1000))}₫/g` : '0₫'} | Bán: {s.sellPricePerKg ? `${formatDots(Math.round(s.sellPricePerKg / 1000))}₫/g` : '—'}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={addCustomHerbToRx}>
+                <Plus size={14} /> Vị thuốc ngoài
+              </button>
+            </div>
+
+            {/* Herb list */}
+            {rxItems.length === 0 ? (
+              <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13.5, background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)' }}>
+                Chọn vị thuốc từ kho hoặc bấm &ldquo;Vị thuốc ngoài&rdquo; để bắt đầu tính trọng lượng khô
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {rxItems.map((item) => {
+                  const itemImport = calcDryWeightPrice(item.gramsPerThang, item.importPricePerKg);
+                  const sellKg = Number(item.sellPricePerKg) || 0;
+                  const effectiveSellKg = sellKg > 0 ? sellKg : Math.round((Number(item.importPricePerKg) || 0) * (1 + (Number(rxMarkupPct) || 0) / 100));
+                  const itemSell = calcDryWeightPrice(item.gramsPerThang, effectiveSellKg);
+                  return (
+                    <div
+                      key={item.rowId}
+                      style={{
+                        padding: 10,
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border-hairline)',
+                        background: 'var(--bg-canvas)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <input
+                          className="form-input"
+                          style={{ flex: 1, padding: '6px 10px', fontSize: 13.5 }}
+                          placeholder="Tên vị thuốc..."
+                          value={item.name}
+                          onChange={(e) => updateRxItem(item.rowId, { name: e.target.value })}
+                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <input
+                            type="number"
+                            min="0"
+                            className="form-input tabular-nums"
+                            style={{ width: 74, padding: '6px 8px', textAlign: 'right', fontWeight: 700 }}
+                            value={item.gramsPerThang}
+                            onChange={(e) => updateRxItem(item.rowId, { gramsPerThang: Number(e.target.value) || 0 })}
+                          />
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>g</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ padding: '4px 6px', color: 'var(--danger)' }}
+                          onClick={() => removeRxItem(item.rowId)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 12 }}>
+                        <div>
+                          <span style={{ color: 'var(--text-muted)' }}>Giá nhập (₫/kg):</span>
+                          <input
+                            className="form-input tabular-nums"
+                            style={{ padding: '4px 8px', fontSize: 12.5, marginTop: 2 }}
+                            inputMode="numeric"
+                            value={item.importPricePerKg ? formatDots(item.importPricePerKg) : ''}
+                            placeholder="0"
+                            onChange={(e) => updateRxItem(item.rowId, { importPricePerKg: parseMoney(e.target.value) })}
+                          />
+                        </div>
+                        <div>
+                          <span style={{ color: 'var(--text-muted)' }}>Giá bán (₫/kg):</span>
+                          <input
+                            className="form-input tabular-nums"
+                            style={{ padding: '4px 8px', fontSize: 12.5, marginTop: 2 }}
+                            inputMode="numeric"
+                            value={item.sellPricePerKg ? formatDots(item.sellPricePerKg) : ''}
+                            placeholder="Tự tính theo lãi"
+                            onChange={(e) => updateRxItem(item.rowId, { sellPricePerKg: parseMoney(e.target.value) })}
+                          />
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
+                        <span>Vốn 1 thang: <strong className="tabular-nums">{formatVND(itemImport)}</strong></span>
+                        {rxPricingMode === 'herb' && (
+                          <span>Bán 1 thang: <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(itemSell)}</strong></span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Pricing mode */}
+            <div style={{ borderTop: '1px solid var(--border-hairline)', paddingTop: 12 }}>
+              <label className="form-label">Cách tính giá bán theo trọng lượng khô</label>
+              <div className="chip-row" style={{ marginBottom: 10 }}>
+                <button
+                  type="button"
+                  className={`chip ${rxPricingMode === 'herb' ? 'active' : ''}`}
+                  onClick={() => setRxPricingMode('herb')}
+                >
+                  Theo giá từng vị
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${rxPricingMode === 'markup' ? 'active' : ''}`}
+                  onClick={() => setRxPricingMode('markup')}
+                >
+                  Giá nhập + % Lãi
+                </button>
+                <button
+                  type="button"
+                  className={`chip ${rxPricingMode === 'flat_gram' ? 'active' : ''}`}
+                  onClick={() => setRxPricingMode('flat_gram')}
+                >
+                  Đồng giá / gram khô
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                {rxPricingMode === 'markup' && (
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">% Lãi trên giá nhập</label>
+                    <input
+                      type="number"
+                      className="form-input tabular-nums"
+                      value={rxMarkupPct}
+                      onChange={(e) => setRxMarkupPct(Number(e.target.value) || 0)}
+                    />
+                  </div>
+                )}
+                {rxPricingMode === 'flat_gram' && (
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Đơn giá / 1g khô (VNĐ)</label>
+                    <input
+                      className="form-input tabular-nums"
+                      inputMode="numeric"
+                      value={rxFlatPerGram}
+                      onChange={(e) => setRxFlatPerGram(formatMoneyInputValue(e.target.value))}
+                    />
+                  </div>
+                )}
+                {rxPricingMode === 'herb' && (
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">% Lãi dự phòng (nếu thiếu giá bán)</label>
+                    <input
+                      type="number"
+                      className="form-input tabular-nums"
+                      value={rxMarkupPct}
+                      onChange={(e) => setRxMarkupPct(Number(e.target.value) || 0)}
+                    />
+                  </div>
+                )}
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Công sắc / Đóng túi (1 thang)</label>
+                  <input
+                    className="form-input tabular-nums"
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={rxPrepFeePerThang}
+                    onChange={(e) => setRxPrepFeePerThang(formatMoneyInputValue(e.target.value))}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Summary box */}
+            <div style={{ background: 'var(--brand-primary-soft)', borderRadius: 'var(--radius-md)', padding: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 13 }}>
+                <div>
+                  <span style={{ color: 'var(--text-secondary)' }}>Khô / 1 thang:</span>{' '}
+                  <strong className="tabular-nums">{formatDots(rxSummary.gramsPerThang)}g</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-secondary)' }}>Tổng khô ({rxSummary.thang} thang):</span>{' '}
+                  <strong className="tabular-nums">{formatDots(rxSummary.totalGrams)}g</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-secondary)' }}>Tổng giá nhập (vốn):</span>{' '}
+                  <strong className="tabular-nums" style={{ color: 'var(--danger)' }}>{formatVND(rxSummary.totalImport)}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-secondary)' }}>Lãi gộp dự kiến:</span>{' '}
+                  <strong className="tabular-nums" style={{ color: 'var(--success)' }}>+{formatVND(rxSummary.profit)}</strong>
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-strong)' }}>
+                <span style={{ fontWeight: 700, fontSize: 14 }}>Thành tiền ({rxSummary.thang} thang)</span>
+                <span className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)' }}>
+                  {formatVND(rxSummary.totalSell)}
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={!rxName.trim() || rxSummary.sellPerThang <= 0}
+                onClick={savePrescriptionAsTemplate}
+              >
+                <BookmarkPlus size={16} /> Lưu bài thuốc mẫu
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                disabled={rxItems.length === 0 || rxSummary.totalSell <= 0}
+                onClick={addPrescriptionToCart}
+              >
+                <Plus size={16} /> Đưa đơn vào hóa đơn
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Order Bill */}
+        <div className="card" style={{ height: 'fit-content', position: 'sticky', top: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Receipt size={18} color="var(--brand-primary)" /> Hóa đơn chuyển khoản
+            </h3>
+            {cart.length > 0 && (
+              <button className="btn btn-ghost btn-sm" onClick={() => setCart([])} style={{ color: 'var(--danger)' }}>
+                <Trash2 size={14} /> Xóa hết
+              </button>
+            )}
+          </div>
+
+          {cart.length === 0 ? (
+            <div style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13.5, background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', marginBottom: 14 }}>
+              Chạm vào dịch vụ bên cạnh để lên đơn cho khách
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
+              {cart.map((item) => (
+                <div
+                  key={item.id}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingBottom: 10,
+                    borderBottom: '1px solid var(--border-hairline)',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>{item.name}</div>
+                    <div className="tabular-nums" style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                      {formatVND(item.price)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <button className="btn btn-secondary btn-sm" style={{ padding: '5px 8px' }} onClick={() => updateQty(item.id, -1)}>
+                      <Minus size={13} />
+                    </button>
+                    <span className="tabular-nums" style={{ minWidth: 20, textAlign: 'center', fontWeight: 700 }}>
+                      {item.qty}
+                    </span>
+                    <button className="btn btn-secondary btn-sm" style={{ padding: '5px 8px' }} onClick={() => updateQty(item.id, 1)}>
+                      <Plus size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="form-group">
+            <label className="form-label">Tên khách hàng (tùy chọn)</label>
+            <div style={{ position: 'relative' }}>
+              <User size={15} style={{ position: 'absolute', left: 12, top: 13, color: 'var(--text-muted)' }} />
+              <input
+                className="form-input"
+                style={{ paddingLeft: 36 }}
+                placeholder="VD: Chị Lan, Bạn Thảo..."
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Giảm giá / Ưu đãi (VNĐ)</label>
+            <input
+              type="text"
+              inputMode="numeric"
+              className="form-input tabular-nums"
+              placeholder="0"
+              value={discountInput}
+              onChange={(e) => setDiscountInput(formatMoneyInputValue(e.target.value))}
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 0',
+              borderTop: '1px solid var(--border-hairline)',
+              marginBottom: 12,
+            }}
+          >
+            <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Tổng chuyển khoản</span>
+            <span className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)' }}>
+              {formatVND(finalTotal)}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '12px 16px', fontSize: 14.5 }}
+              disabled={cart.length === 0 || finalTotal <= 0}
+              onClick={openDirectConfirm}
+            >
+              <CheckCircle2 size={18} /> Xác nhận đã chuyển khoản (Nhập mã CK)
+            </button>
+            <button
+              className="btn btn-secondary"
+              style={{ width: '100%' }}
+              disabled={cart.length === 0 || finalTotal <= 0}
+              onClick={() => setShowQRModal(true)}
+            >
+              <QrCode size={17} /> Hiện mã QR {bankInfo ? bankInfo.id : ''}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Direct Transfer Confirm Modal */}
+      {showDirectModal && (
+        <div className="modal-backdrop" onClick={() => setShowDirectModal(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--brand-primary)' }}>
+                Xác nhận tiền đã chuyển vào TK
+              </h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setShowDirectModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={submitDirectConfirm}>
+              <div className="form-group">
+                <label className="form-label">Số tiền khách đã chuyển (VNĐ) *</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  className="form-input tabular-nums"
+                  value={directAmt}
+                  onChange={(e) => setDirectAmt(formatMoneyInputValue(e.target.value))}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Mã chuyển tiền / Mã giao dịch *</label>
+                <input
+                  required
+                  className="form-input"
+                  placeholder="VD: FT2635... hoặc số bút toán"
+                  value={directRef}
+                  onChange={(e) => setDirectRef(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Cộng vào sổ
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* VietQR Payment Modal */}
+      {showQRModal && (
+        <div className="modal-backdrop" onClick={() => setShowQRModal(false)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--brand-primary)' }}>
+                Quét mã VietQR để thanh toán
+              </h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setShowQRModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ textAlign: 'center', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', padding: 16, marginBottom: 14 }}>
+              {(settings.customQrImage || qrUrl) && (
+                <img
+                  src={settings.customQrImage || qrUrl}
+                  alt="VietQR Huệ Vương Đường"
+                  style={{ width: '100%', maxWidth: 250, borderRadius: 12, background: '#fff', padding: 8, boxShadow: 'var(--shadow-sm)' }}
+                />
+              )}
+
+              <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 12 }}>
+                {formatVND(finalTotal)}
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
+                {bankInfo ? bankInfo.name : settings.bankId} •{' '}
+                <strong className="tabular-nums">{settings.accountNumber}</strong>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  style={{ padding: '2px 6px', marginLeft: 4 }}
+                  onClick={() => onCopy(settings.accountNumber, 'Đã sao chép số tài khoản')}
+                >
+                  <Copy size={13} />
+                </button>
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                Chủ TK: {settings.accountName} • ND: <strong>{transferNote}</strong>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Mã chuyển tiền (nếu có)</label>
+              <input
+                className="form-input"
+                placeholder="VD: FT2635..."
+                value={qrRef}
+                onChange={(e) => setQrRef(e.target.value)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowQRModal(false)}>
+                Để sau
+              </button>
+              <button className="btn btn-primary" style={{ flex: 2 }} onClick={finalizeQRPayment}>
+                <CheckCircle2 size={18} /> Đã nhận tiền vào TK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add/Edit Service Modal */}
+      {editingService && (
+        <div className="modal-backdrop" onClick={() => setEditingService(null)}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+                {editingService === 'new' ? 'Thêm bài thuốc / dịch vụ mới' : 'Chỉnh sửa bài thuốc / dịch vụ'}
+              </h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setEditingService(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveService}>
+              <div className="form-group">
+                <label className="form-label">Tên bài thuốc / Dịch vụ *</label>
+                <input
+                  className="form-input"
+                  required
+                  placeholder="VD: Bài thuốc Bổ Trung Ích Khí"
+                  value={srvForm.name}
+                  onChange={(e) => setSrvForm({ ...srvForm, name: e.target.value })}
+                />
+              </div>
+
+              {/* Herb & Dosage Detail Editor */}
+              <div style={{ background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: 'var(--radius-md)', padding: 12, marginBottom: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6, flexWrap: 'wrap' }}>
+                  <label className="form-label" style={{ marginBottom: 0, color: 'var(--brand-primary)' }}>
+                    Thành phần vị thuốc &amp; liều lượng ({(srvForm.ingredients || []).length} vị)
+                  </label>
+                  {(srvForm.ingredients || []).length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ padding: '4px 8px', fontSize: 12 }}
+                      onClick={loadSrvIntoCalculator}
+                    >
+                      <Calculator size={13} /> Tính nhiều thang
+                    </button>
+                  )}
+                </div>
+
+                {(srvForm.ingredients || []).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 210, overflowY: 'auto', marginBottom: 8 }}>
+                    {srvForm.ingredients.map((ing, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          background: 'var(--bg-surface)',
+                          padding: '5px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: '1px solid var(--border-hairline)',
+                        }}
+                      >
+                        <input
+                          className="form-input"
+                          style={{ flex: 1, padding: '5px 8px', fontSize: 13 }}
+                          placeholder="Tên vị thuốc..."
+                          value={ing.name}
+                          onChange={(e) => updateSrvIngredient(idx, { name: e.target.value })}
+                        />
+                        <input
+                          type="number"
+                          min="0"
+                          className="form-input tabular-nums"
+                          style={{ width: 64, padding: '5px 6px', fontSize: 13, textAlign: 'right', fontWeight: 700 }}
+                          value={ing.grams}
+                          onChange={(e) => updateSrvIngredient(idx, { grams: Number(e.target.value) || 0 })}
+                        />
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>g</span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ padding: '4px 6px', color: 'var(--danger)' }}
+                          onClick={() => removeSrvIngredient(idx)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <select
+                    className="form-select"
+                    style={{ flex: 1, padding: '6px 10px', fontSize: 13 }}
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) addSupplyToSrv(e.target.value);
+                    }}
+                  >
+                    <option value="">+ Thêm vị thuốc từ kho...</option>
+                    {supplies.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '6px 10px', fontSize: 12.5 }}
+                    onClick={addCustomHerbToSrv}
+                  >
+                    <Plus size={14} /> Vị ngoài
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Giá bán (VNĐ) *</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="form-input tabular-nums"
+                    required
+                    placeholder="110.000"
+                    value={srvForm.price}
+                    onChange={(e) => setSrvForm({ ...srvForm, price: formatMoneyInputValue(e.target.value) })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Giá nhập / Vốn (VNĐ)</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="form-input tabular-nums"
+                    placeholder="68.000"
+                    value={srvForm.importPrice}
+                    onChange={(e) => setSrvForm({ ...srvForm, importPrice: formatMoneyInputValue(e.target.value) })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Trọng lượng khô (g)</label>
+                  <input
+                    type="number"
+                    className="form-input tabular-nums"
+                    placeholder="120"
+                    value={srvForm.dryWeight}
+                    onChange={(e) => setSrvForm({ ...srvForm, dryWeight: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Quy cách / Thời lượng</label>
+                  <input
+                    className="form-input"
+                    placeholder="120g khô / 45 phút"
+                    value={srvForm.duration}
+                    onChange={(e) => setSrvForm({ ...srvForm, duration: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Phân loại</label>
+                <select
+                  className="form-select"
+                  value={srvForm.category}
+                  onChange={(e) => setSrvForm({ ...srvForm, category: e.target.value })}
+                >
+                  {SERVICE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {editingService !== 'new' && (
+                  <button
+                    type="button"
+                    className="btn btn-danger-soft"
+                    onClick={() =>
+                      onRequestConfirm({
+                        title: 'Xóa dịch vụ',
+                        message: 'Bạn có chắc chắn muốn xóa dịch vụ này khỏi thực đơn không?',
+                        confirmLabel: 'Xóa dịch vụ',
+                        onConfirm: () => {
+                          onDeleteService(editingService);
+                          setEditingService(null);
+                        },
+                      })
+                    }
+                  >
+                    Xóa
+                  </button>
+                )}
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+                  {editingService === 'new' ? 'Lưu dịch vụ' : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

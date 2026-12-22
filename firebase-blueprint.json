@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "ShopConfig": {
+      "title": "Shop Config",
+      "description": "Shop identity, bank account for VietQR, and secret webhook token for automatic bank sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "ownerPhone": { "type": "string", "maxLength": 30 },
+        "shopName": { "type": "string", "maxLength": 100 },
+        "slogan": { "type": "string", "maxLength": 160 },
+        "customLogo": { "type": "string", "maxLength": 300000 },
+        "bankId": { "type": "string", "maxLength": 20 },
+        "accountNumber": { "type": "string", "maxLength": 40 },
+        "accountName": { "type": "string", "maxLength": 100 },
+        "customQrImage": { "type": "string", "maxLength": 300000 },
+        "webhookToken": { "type": "string", "maxLength": 128 },
+        "securityPinHash": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "shopName", "bankId", "accountNumber", "accountName", "webhookToken"]
+    },
+    "SpaService": {
+      "title": "Spa Service",
+      "description": "Herbal hair-wash and wellness service menu item.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "duration": { "type": "string", "maxLength": 40 },
+        "price": { "type": "number" },
+        "importPrice": { "type": "number" },
+        "dryWeight": { "type": "number" },
+        "ingredients": { "type": "array" },
+        "category": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "name", "price", "category"]
+    },
+    "BankTransfer": {
+      "title": "Bank Transfer",
+      "description": "Incoming bank transfer recorded automatically via webhook or confirmed in app.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "senderBank": { "type": "string", "maxLength": 80 },
+        "serviceName": { "type": "string", "maxLength": 300 },
+        "transferContent": { "type": "string", "maxLength": 300 },
+        "bankRef": { "type": "string", "maxLength": 100 },
+        "source": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "amount", "bankRef", "createdAt"]
+    },
+    "SupplyExpense": {
+      "title": "Supply Expense",
+      "description": "Spa supply and herbal material expense with optional product photo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "category": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 300000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "title", "amount", "category", "createdAt"]
+    },
+    "SupplyItem": {
+      "title": "Supply Item",
+      "description": "Spa inventory item with stock count and optional product photo.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 160 },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 30 },
+        "importPricePerKg": { "type": "number" },
+        "sellPricePerKg": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 300000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["ownerId", "name", "stock", "minStock", "unit"]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "schema": "ShopConfig",
+      "description": "Owner shop settings and webhook secret token (document ID equals ownerId)."
+    },
+    "/services/{serviceId}": {
+      "schema": "SpaService",
+      "description": "Spa service menu items scoped by ownerId."
+    },
+    "/transfers/{transferId}": {
+      "schema": "BankTransfer",
+      "description": "Incoming bank transfers scoped by ownerId."
+    },
+    "/expenses/{expenseId}": {
+      "schema": "SupplyExpense",
+      "description": "Supply expenses scoped by ownerId."
+    },
+    "/supplies/{supplyId}": {
+      "schema": "SupplyItem",
+      "description": "Inventory items scoped by ownerId."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "D:/AI/APP Hue Vuong Duong",
+  "configFile": null,
+  "mode": "development",
+  "pid": 7288,
+  "startTime": "win32:639332618559538298",
+  "urls": {
+    "local": [
+      "http://localhost:5173/"
+    ],
+    "network": []
+  }
+}

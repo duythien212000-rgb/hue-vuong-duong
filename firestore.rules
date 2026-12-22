@@ -1,0 +1,179 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection shops (ID: {shopId} == ownerId): ownerId (string, immutable, <=128), shopName (string, <=100), slogan (string, <=160), bankId (string, <=20), accountNumber (string, <=40), accountName (string, <=100), webhookToken (string, <=128), updatedAt (string, <=64)
+// - Collection services (ID: auto): ownerId (string, immutable, <=128), name (string, <=160), duration (string, <=40), price (number, >=0), category (string, <=60), createdAt (string, <=64)
+// - Collection transfers (ID: auto): ownerId (string, immutable, <=128), amount (number, >0), customerName (string, <=120), serviceName (string, <=300), transferContent (string, <=300), bankRef (string, <=100), source (string, <=30), createdAt (string, <=64)
+// - Collection expenses (ID: auto): ownerId (string, immutable, <=128), title (string, <=200), amount (number, >0), category (string, <=80), imageUrl (string, <=300000), createdAt (string, <=64)
+// - Collection supplies (ID: auto): ownerId (string, immutable, <=128), name (string, <=160), stock (number, >=0), minStock (number, >=0), unit (string, <=30), imageUrl (string, <=300000), createdAt (string, <=64)
+//
+// Access Matrix:
+// - shops/{shopId}: get/list/create/update/delete by owner (request.auth.uid == shopId); webhookToken validated server-side via Admin SDK.
+// - services, transfers, expenses, supplies: get/list/create/update/delete strictly by authenticated owner (ownerId == request.auth.uid).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidShop(data) {
+      return hasRequiredFields(['ownerId', 'shopName', 'bankId', 'accountNumber', 'accountName', 'webhookToken'])
+        && hasOnlyAllowedFields(['ownerId', 'ownerEmail', 'ownerPhone', 'shopName', 'slogan', 'customLogo', 'bankId', 'accountNumber', 'accountName', 'customQrImage', 'webhookToken', 'securityPinHash', 'switchRequest', 'authorizedDevices', 'primaryDeviceId', 'updatedAt'])
+        && validStr(data.ownerId, 128)
+        && (!('ownerEmail' in data) || validStr(data.ownerEmail, 160))
+        && (!('ownerPhone' in data) || validStr(data.ownerPhone, 30))
+        && validStr(data.shopName, 100)
+        && (!('slogan' in data) || validStr(data.slogan, 160))
+        && (!('customLogo' in data) || validStr(data.customLogo, 300000))
+        && validStr(data.bankId, 20)
+        && validStr(data.accountNumber, 40)
+        && validStr(data.accountName, 100)
+        && (!('customQrImage' in data) || validStr(data.customQrImage, 300000))
+        && validStr(data.webhookToken, 128)
+        && (!('securityPinHash' in data) || validStr(data.securityPinHash, 128))
+        && (!('switchRequest' in data) || data.switchRequest == null || data.switchRequest is map)
+        && (!('authorizedDevices' in data) || (data.authorizedDevices is list && data.authorizedDevices.size() <= 2))
+        && (!('primaryDeviceId' in data) || validStr(data.primaryDeviceId, 128))
+        && (!('updatedAt' in data) || validStr(data.updatedAt, 64));
+    }
+
+    function isValidService(data) {
+      return hasRequiredFields(['ownerId', 'name', 'price', 'category'])
+        && hasOnlyAllowedFields(['ownerId', 'name', 'duration', 'price', 'importPrice', 'dryWeight', 'ingredients', 'category', 'createdAt'])
+        && validStr(data.ownerId, 128)
+        && validStr(data.name, 160)
+        && data.name.size() > 0
+        && (!('duration' in data) || validStr(data.duration, 40))
+        && data.price is number && data.price >= 0
+        && (!('importPrice' in data) || (data.importPrice is number && data.importPrice >= 0))
+        && (!('dryWeight' in data) || (data.dryWeight is number && data.dryWeight >= 0))
+        && (!('ingredients' in data) || (data.ingredients is list && data.ingredients.size() <= 50))
+        && validStr(data.category, 60)
+        && (!('createdAt' in data) || validStr(data.createdAt, 64));
+    }
+
+    function isValidTransfer(data) {
+      return hasRequiredFields(['ownerId', 'amount', 'bankRef', 'createdAt'])
+        && hasOnlyAllowedFields(['ownerId', 'amount', 'customerName', 'senderBank', 'serviceName', 'transferContent', 'bankRef', 'source', 'createdAt'])
+        && validStr(data.ownerId, 128)
+        && data.amount is number && data.amount > 0
+        && (!('customerName' in data) || validStr(data.customerName, 120))
+        && (!('senderBank' in data) || validStr(data.senderBank, 80))
+        && (!('serviceName' in data) || validStr(data.serviceName, 300))
+        && (!('transferContent' in data) || validStr(data.transferContent, 300))
+        && validStr(data.bankRef, 100)
+        && (!('source' in data) || validStr(data.source, 30))
+        && validStr(data.createdAt, 64);
+    }
+
+    function isValidExpense(data) {
+      return hasRequiredFields(['ownerId', 'title', 'amount', 'category', 'createdAt'])
+        && hasOnlyAllowedFields(['ownerId', 'title', 'amount', 'category', 'imageUrl', 'createdAt'])
+        && validStr(data.ownerId, 128)
+        && validStr(data.title, 200)
+        && data.title.size() > 0
+        && data.amount is number && data.amount > 0
+        && validStr(data.category, 80)
+        && (!('imageUrl' in data) || validStr(data.imageUrl, 300000))
+        && validStr(data.createdAt, 64);
+    }
+
+    function isValidSupply(data) {
+      return hasRequiredFields(['ownerId', 'name', 'stock', 'minStock', 'unit'])
+        && hasOnlyAllowedFields(['ownerId', 'name', 'stock', 'minStock', 'unit', 'importPricePerKg', 'sellPricePerKg', 'imageUrl', 'createdAt'])
+        && validStr(data.ownerId, 128)
+        && validStr(data.name, 160)
+        && data.name.size() > 0
+        && data.stock is number && data.stock >= 0
+        && data.minStock is number && data.minStock >= 0
+        && validStr(data.unit, 30)
+        && (!('importPricePerKg' in data) || (data.importPricePerKg is number && data.importPricePerKg >= 0))
+        && (!('sellPricePerKg' in data) || (data.sellPricePerKg is number && data.sellPricePerKg >= 0))
+        && (!('imageUrl' in data) || validStr(data.imageUrl, 300000))
+        && (!('createdAt' in data) || validStr(data.createdAt, 64));
+    }
+
+    match /shops/{shopId} {
+      allow get, list, delete: if isOwner(shopId);
+      allow create: if isOwner(shopId)
+        && request.resource.data.ownerId == shopId
+        && isValidShop(request.resource.data);
+      allow update: if isOwner(shopId)
+        && isValidShop(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId']);
+    }
+
+    match /services/{serviceId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidService(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidService(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /transfers/{transferId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidTransfer(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidTransfer(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /expenses/{expenseId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidExpense(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidExpense(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /supplies/{supplyId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSupply(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidSupply(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

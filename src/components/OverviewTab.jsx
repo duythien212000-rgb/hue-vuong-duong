@@ -1,0 +1,597 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Building2,
+  Copy,
+  Package,
+  QrCode,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
+import {
+  VIETQR_BANKS,
+  formatDateTime,
+  formatVND,
+  isSameDay,
+  isWithinDays,
+} from '../data/store';
+
+export default function OverviewTab({
+  settings,
+  transfers,
+  expenses,
+  supplies,
+  onNavigate,
+  onOpenQuickTransfer,
+  onOpenQuickExpense,
+  onOpenShopQR,
+  onCopy,
+}) {
+  const [period, setPeriod] = useState('today');
+  const [activeDayIdx, setActiveDayIdx] = useState(6);
+  const [chartType, setChartType] = useState('wave'); // 'wave' | 'bar'
+
+  const filterByPeriod = (iso) => {
+    if (period === 'today') return isSameDay(iso);
+    if (period === 'week') return isWithinDays(iso, 7);
+    if (period === 'month') return isWithinDays(iso, 30);
+    return true;
+  };
+
+  const stats = useMemo(() => {
+    const filteredTr = transfers.filter((i) => filterByPeriod(i.createdAt));
+    const filteredExp = expenses.filter((e) => filterByPeriod(e.createdAt));
+    const bankTotal = filteredTr.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+    const expenseTotal = filteredExp.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const lowStockCount = supplies.filter((s) => s.stock <= s.minStock).length;
+
+    return {
+      bankTotal,
+      transferCount: filteredTr.length,
+      expenseTotal,
+      expenseCount: filteredExp.length,
+      lowStockCount,
+    };
+  }, [transfers, expenses, supplies, period]);
+
+  const chartDays = useMemo(() => {
+    const days = [];
+    for (let offset = 6; offset >= 0; offset--) {
+      const d = new Date();
+      d.setDate(d.getDate() - offset);
+      const dayIncome = transfers
+        .filter((i) => isSameDay(i.createdAt, d))
+        .reduce((s, i) => s + (Number(i.amount) || 0), 0);
+      const dayExpense = expenses
+        .filter((e) => isSameDay(e.createdAt, d))
+        .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      days.push({
+        label: offset === 0 ? 'Nay' : d.toLocaleDateString('vi-VN', { weekday: 'short' }),
+        income: dayIncome,
+        expense: dayExpense,
+      });
+    }
+    const maxVal = Math.max(100000, ...days.map((x) => Math.max(x.income, x.expense)));
+    return { days, maxVal };
+  }, [transfers, expenses]);
+
+  const bankInfo = VIETQR_BANKS.find((b) => b.id === settings.bankId);
+  const recentTransfers = transfers.slice(0, 4);
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h2 className="page-title">Tổng quan {settings.shopName}</h2>
+          <p className="page-subtitle" style={{ fontStyle: 'italic', color: 'var(--brand-accent)' }}>
+            {settings.slogan}
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="btn btn-primary btn-sm" onClick={onOpenQuickTransfer}>
+            <ArrowDownLeft size={16} /> Cộng tiền chuyển khoản
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={onOpenQuickExpense}>
+            <ArrowUpRight size={16} /> Ghi chi vật tư
+          </button>
+        </div>
+      </div>
+
+      <div className="chip-row" style={{ marginBottom: 16 }}>
+        {[
+          { id: 'today', label: 'Hôm nay' },
+          { id: 'week', label: '7 ngày qua' },
+          { id: 'month', label: '30 ngày qua' },
+          { id: 'all', label: 'Tất cả' },
+        ].map((p) => (
+          <button
+            key={p.id}
+            className={`chip ${period === p.id ? 'active' : ''}`}
+            onClick={() => setPeriod(p.id)}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      {/* 3 KPI Cards (100% Bank Transfer, No Cash, No Profit) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 12,
+          marginBottom: 18,
+        }}
+      >
+        <div className="card-hero">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: 0.88, fontSize: 12.5 }}>
+            <span>Tiền chuyển khoản vào TK</span>
+            <Building2 size={16} />
+          </div>
+          <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 700, marginTop: 8 }}>
+            {formatVND(stats.bankTotal)}
+          </div>
+          <div style={{ fontSize: 12, opacity: 0.85, marginTop: 6 }}>
+            {stats.transferCount} giao dịch chuyển khoản
+          </div>
+        </div>
+
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
+            <span>Chi phí vật tư</span>
+            <Package size={16} color="var(--danger)" />
+          </div>
+          <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, marginTop: 8, color: 'var(--danger)' }}>
+            {formatVND(stats.expenseTotal)}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+            {stats.expenseCount} khoản chi nhập hàng
+          </div>
+        </div>
+
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
+            <span>Tình trạng kho vật tư</span>
+            <Package size={16} color="var(--brand-accent)" />
+          </div>
+          <div
+            className="tabular-nums"
+            style={{
+              fontSize: 22,
+              fontWeight: 700,
+              marginTop: 8,
+              color: stats.lowStockCount > 0 ? 'var(--warning)' : 'var(--success)',
+            }}
+          >
+            {stats.lowStockCount > 0 ? `${stats.lowStockCount} món sắp hết` : 'Đủ dùng'}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+            Tổng {supplies.length} loại vật tư theo dõi
+          </div>
+        </div>
+      </div>
+
+      <div className="two-col-grid">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Dòng tiền 7 ngày gần nhất</h3>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Vàng: Tiền chuyển khoản • Đỏ: Chi vật tư</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'inline-flex', background: 'var(--bg-subtle)', padding: 3, borderRadius: 'var(--radius-full)' }}>
+                  <button
+                    type="button"
+                    onClick={() => setChartType('wave')}
+                    style={{
+                      border: 'none',
+                      padding: '5px 12px',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: chartType === 'wave' ? 'var(--brand-primary)' : 'transparent',
+                      color: chartType === 'wave' ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    Sóng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartType('bar')}
+                    style={{
+                      border: 'none',
+                      padding: '5px 12px',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      background: chartType === 'bar' ? 'var(--brand-primary)' : 'transparent',
+                      color: chartType === 'bar' ? '#fff' : 'var(--text-secondary)',
+                    }}
+                  >
+                    Cột
+                  </button>
+                </div>
+                <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('pos')}>
+                  <Sparkles size={15} /> Tạo đơn mới
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive Wave / Smooth Area Chart */}
+            {(() => {
+              const W = 560;
+              const H = 148;
+              const padX = 28;
+              const padTop = 18;
+              const padBot = 24;
+              const plotH = H - padTop - padBot;
+              const stepX = (W - padX * 2) / 6;
+
+              const toPoints = (key) =>
+                chartDays.days.map((d, i) => ({
+                  x: padX + i * stepX,
+                  y: padTop + plotH - (d[key] / chartDays.maxVal) * plotH,
+                }));
+
+              const buildWavePath = (pts) => {
+                if (!pts.length) return '';
+                let d = `M ${pts[0].x} ${pts[0].y}`;
+                for (let i = 0; i < pts.length - 1; i++) {
+                  const p0 = pts[i];
+                  const p1 = pts[i + 1];
+                  const cx = (p0.x + p1.x) / 2;
+                  d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+                }
+                return d;
+              };
+
+              const incPts = toPoints('income');
+              const expPts = toPoints('expense');
+              const incLine = buildWavePath(incPts);
+              const expLine = buildWavePath(expPts);
+              const baseY = padTop + plotH;
+              const incArea = `${incLine} L ${incPts[6].x} ${baseY} L ${incPts[0].x} ${baseY} Z`;
+              const expArea = `${expLine} L ${expPts[6].x} ${baseY} L ${expPts[0].x} ${baseY} Z`;
+              const selectedDay = chartDays.days[activeDayIdx] || chartDays.days[6];
+
+              return (
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-canvas)',
+                      marginBottom: 10,
+                      fontSize: 12.5,
+                    }}
+                  >
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {selectedDay.label}:
+                    </span>
+                    <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                      <span className="tabular-nums" style={{ color: 'var(--brand-primary)', fontWeight: 700 }}>
+                        Thu CK: {formatVND(selectedDay.income)}
+                      </span>
+                      <span className="tabular-nums" style={{ color: 'var(--danger)', fontWeight: 700 }}>
+                        Chi: {formatVND(selectedDay.expense)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {chartType === 'bar' ? (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8, alignItems: 'end', height: 148, paddingTop: 14 }}>
+                      {chartDays.days.map((d, idx) => {
+                        const incH = Math.max(4, Math.round((d.income / chartDays.maxVal) * 106));
+                        const expH = Math.max(4, Math.round((d.expense / chartDays.maxVal) * 106));
+                        const isSel = idx === activeDayIdx;
+                        return (
+                          <div
+                            key={idx}
+                            onMouseEnter={() => setActiveDayIdx(idx)}
+                            onClick={() => setActiveDayIdx(idx)}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              gap: 6,
+                              cursor: 'pointer',
+                              padding: '4px 0',
+                              borderRadius: 8,
+                              background: isSel ? 'var(--bg-canvas)' : 'transparent',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 4, height: 110 }}>
+                              <div
+                                title={`Thu CK: ${formatVND(d.income)}`}
+                                style={{
+                                  width: 11,
+                                  height: d.income > 0 ? incH : 4,
+                                  borderRadius: '5px 5px 2px 2px',
+                                  background: d.income > 0 ? 'var(--brand-primary)' : 'var(--bg-subtle)',
+                                }}
+                              />
+                              <div
+                                title={`Chi: ${formatVND(d.expense)}`}
+                                style={{
+                                  width: 11,
+                                  height: d.expense > 0 ? expH : 4,
+                                  borderRadius: '5px 5px 2px 2px',
+                                  background: d.expense > 0 ? 'var(--danger)' : 'var(--bg-subtle)',
+                                  opacity: d.expense > 0 ? 0.85 : 1,
+                                }}
+                              />
+                            </div>
+                            <span style={{ fontSize: 11.5, color: isSel ? 'var(--brand-primary)' : 'var(--text-secondary)', fontWeight: isSel ? 700 : 500 }}>
+                              {d.label}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <svg
+                      viewBox={`0 0 ${W} ${H}`}
+                      style={{ width: '100%', maxWidth: '100%', height: 'auto', display: 'block' }}
+                    >
+                      <defs>
+                        <linearGradient id="waveIncGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#C9933B" stopOpacity="0.32" />
+                          <stop offset="100%" stopColor="#C9933B" stopOpacity="0.02" />
+                        </linearGradient>
+                        <linearGradient id="waveExpGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#8B1E24" stopOpacity="0.22" />
+                          <stop offset="100%" stopColor="#8B1E24" stopOpacity="0.01" />
+                        </linearGradient>
+                      </defs>
+
+                      {[0.25, 0.5, 0.75, 1].map((ratio, idx) => (
+                        <line
+                          key={idx}
+                          x1={padX}
+                          x2={W - padX}
+                          y1={padTop + plotH * ratio}
+                          y2={padTop + plotH * ratio}
+                          stroke="#EEDAD7"
+                          strokeDasharray="4 4"
+                          strokeWidth="1"
+                        />
+                      ))}
+
+                      <path d={incArea} fill="url(#waveIncGrad)" />
+                      <path d={expArea} fill="url(#waveExpGrad)" />
+
+                      <path
+                        d={incLine}
+                        fill="none"
+                        stroke="#C9933B"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d={expLine}
+                        fill="none"
+                        stroke="#8B1E24"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeDasharray="5 4"
+                      />
+
+                      {chartDays.days.map((d, i) => {
+                        const isSel = i === activeDayIdx;
+                        return (
+                          <g
+                            key={i}
+                            style={{ cursor: 'pointer' }}
+                            onMouseEnter={() => setActiveDayIdx(i)}
+                            onClick={() => setActiveDayIdx(i)}
+                          >
+                            <rect
+                              x={incPts[i].x - stepX / 2}
+                              y={0}
+                              width={stepX}
+                              height={H}
+                              fill="transparent"
+                            />
+                            {isSel && (
+                              <line
+                                x1={incPts[i].x}
+                                x2={incPts[i].x}
+                                y1={padTop}
+                                y2={baseY}
+                                stroke="#C9933B"
+                                strokeWidth="1.2"
+                                strokeDasharray="3 3"
+                              />
+                            )}
+                            <circle
+                              cx={incPts[i].x}
+                              cy={incPts[i].y}
+                              r={isSel ? 5.5 : 3.5}
+                              fill="#C9933B"
+                              stroke="#FFFFFF"
+                              strokeWidth="2"
+                            />
+                            <circle
+                              cx={expPts[i].x}
+                              cy={expPts[i].y}
+                              r={isSel ? 5 : 3}
+                              fill="#8B1E24"
+                              stroke="#FFFFFF"
+                              strokeWidth="1.8"
+                            />
+                            <text
+                              x={incPts[i].x}
+                              y={H - 4}
+                              textAnchor="middle"
+                              fontSize="12"
+                              fontWeight={isSel ? '700' : '500'}
+                              fill={isSel ? '#8B1E24' : '#6B4C4E'}
+                            >
+                              {d.label}
+                            </text>
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
+                Tiền chuyển khoản vào TK mới nhất
+              </h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('bank')}>
+                Xem tất cả
+              </button>
+            </div>
+
+            {recentTransfers.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: 13.5, margin: '12px 0' }}>
+                Chưa có giao dịch chuyển khoản nào.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {recentTransfers.map((item) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-md)',
+                      background: 'var(--bg-canvas)',
+                      border: '1px solid var(--border-hairline)',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600, fontSize: 14 }}>
+                          {item.customerName || 'Khách chuyển khoản'}
+                        </span>
+                        {item.senderBank && (
+                          <span className="badge badge-neutral" style={{ fontSize: 11, maxWidth: '100%', whiteSpace: 'normal', textAlign: 'left' }}>
+                            {item.senderBank}
+                          </span>
+                        )}
+                        {item.source === 'webhook' && (
+                          <span className="badge badge-success" style={{ fontSize: 11 }}>
+                            <Zap size={10} /> Tự động
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--text-secondary)',
+                          marginTop: 2,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          wordBreak: 'break-word',
+                        }}
+                      >
+                        {item.transferContent || item.serviceName}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                        {formatDateTime(item.createdAt)} {item.bankRef ? `• ${item.bankRef}` : ''}
+                      </div>
+                    </div>
+                    <div className="tabular-nums" style={{ fontWeight: 700, color: 'var(--success)', fontSize: 14.5, flexShrink: 0 }}>
+                      +{formatVND(item.amount)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="card" style={{ background: 'var(--brand-accent-soft)', borderColor: '#E5D3BA' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+              <div>
+                <span className="badge badge-warning" style={{ marginBottom: 8 }}>
+                  Tài khoản nhận chuyển khoản
+                </span>
+                <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {bankInfo ? bankInfo.name : settings.bankId}
+                </h3>
+                <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 4 }}>
+                  {settings.accountNumber}
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {settings.accountName}
+                </div>
+              </div>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => onCopy(settings.accountNumber, 'Đã sao chép số tài khoản')}
+                title="Sao chép số tài khoản"
+              >
+                <Copy size={15} />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+              <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onOpenShopQR}>
+                <QrCode size={16} /> Hiện mã QR nhận tiền
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('settings')}>
+                Đổi TK
+              </button>
+            </div>
+          </div>
+
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Cảnh báo dược liệu sắp hết</h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('supplies')}>
+                Quản lý kho
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {supplies.slice(0, 4).map((sup) => {
+                const isLow = sup.stock <= sup.minStock;
+                return (
+                  <div
+                    key={sup.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: isLow ? 'var(--danger-soft)' : 'var(--bg-canvas)',
+                    }}
+                  >
+                    <span style={{ fontSize: 13.5, fontWeight: 500 }}>{sup.name}</span>
+                    <span className={`badge ${isLow ? 'badge-danger' : 'badge-success'}`}>
+                      Còn {sup.stock} {sup.unit}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

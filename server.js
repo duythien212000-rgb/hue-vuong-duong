@@ -1,0 +1,715 @@
+import express from 'express';
+import crypto from 'node:crypto';
+import nodemailer from 'nodemailer';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import { initializeApp as initializeAdminApp, getApps } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const firebaseConfig = JSON.parse(
+  fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8')
+);
+
+const hasRealFirebase = Boolean(
+  firebaseConfig?.apiKey && firebaseConfig.apiKey !== 'YOUR_API_KEY' && firebaseConfig?.projectId !== 'YOUR_PROJECT_ID'
+);
+
+const adminApp = hasRealFirebase
+  ? (getApps().length ? getApps()[0] : initializeAdminApp({ projectId: firebaseConfig.projectId }))
+  : null;
+
+const adminAuth = adminApp ? getAdminAuth(adminApp) : null;
+const adminDb = adminApp ? getAdminFirestore(adminApp, firebaseConfig.firestoreDatabaseId) : null;
+
+// --- Persistent Self-Hosted JSON Store (D:\AI\APP Hue Vuong Duong\data\db.json) ---
+const DATA_DIR = path.join(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const SECRET_FILE = path.join(DATA_DIR, 'secret.key');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function getSessionSecret() {
+  if (fs.existsSync(SECRET_FILE)) {
+    return fs.readFileSync(SECRET_FILE, 'utf8').trim();
+  }
+  const s = crypto.randomBytes(32).toString('hex');
+  fs.writeFileSync(SECRET_FILE, s, 'utf8');
+  return s;
+}
+const SESSION_SECRET = getSessionSecret();
+
+function readDb() {
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      return {
+        users: raw.users || {},
+        shops: raw.shops || {},
+        services: Array.isArray(raw.services) ? raw.services : [],
+        supplies: Array.isArray(raw.supplies) ? raw.supplies : [],
+        transfers: Array.isArray(raw.transfers) ? raw.transfers : [],
+        expenses: Array.isArray(raw.expenses) ? raw.expenses : [],
+      };
+    }
+  } catch (err) {
+    console.error('Error reading db.json:', err);
+  }
+  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [] };
+}
+
+function writeDb(dbData) {
+  const tmp = `${DB_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(dbData, null, 2), 'utf8');
+  fs.renameSync(tmp, DB_FILE);
+}
+
+function hashPasswordScrypt(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPasswordScrypt(password, stored) {
+  const [salt, hash] = String(stored || '').split(':');
+  if (!salt || !hash) return false;
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(derived, 'hex'));
+}
+
+function signSessionToken(payload) {
+  const data = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 30 * 24 * 3600 * 1000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  try {
+    const [data, sig] = String(token || '').split('.');
+    if (!data || !sig) return null;
+    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+    if (!parsed?.uid || Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function normalizePhone(phone) {
+  const d = String(phone || '').replace(/[^\d+]/g, '');
+  if (!d) return '';
+  if (d.startsWith('+')) return d;
+  if (d.startsWith('84')) return `+${d}`;
+  if (d.startsWith('0')) return `+84${d.slice(1)}`;
+  return `+84${d}`;
+}
+
+function requireLocalAuth(req, res, next) {
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  const session = verifySessionToken(token);
+  if (!session) return res.status(401).json({ ok: false, error: 'Phiên đăng nhập hết hạn hoặc chưa đăng nhập.' });
+  req.localUser = session;
+  next();
+}
+
+const app = express();
+app.use('/api/webhook/bank', express.text({ type: '*/*', limit: '1mb' }));
+app.use('/api/webhook/quick', express.text({ type: '*/*', limit: '1mb' }));
+app.use(express.json({ limit: '1mb' }));
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, mode: hasRealFirebase ? 'firebase' : 'self-hosted' });
+});
+
+// --- Self-Hosted Multi-Store Auth & Data APIs ---
+app.post('/api/local/register', (req, res) => {
+  const displayName = String(req.body?.displayName || '').trim() || 'Chủ nhà thuốc';
+  const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+  const phone = normalizePhone(req.body?.phoneNumber || '');
+  const password = String(req.body?.password || '');
+
+  if (!rawEmail || !rawEmail.includes('@')) {
+    return res.status(400).json({ ok: false, error: 'Vui lòng nhập Email hợp lệ.' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ ok: false, error: 'Mật khẩu phải có ít nhất 6 ký tự.' });
+  }
+
+  const dbData = readDb();
+  const existing = Object.values(dbData.users).find(
+    (u) => u.email === rawEmail || (phone && u.phoneNumber === phone)
+  );
+  if (existing) {
+    return res.status(409).json({ ok: false, error: 'Tài khoản này đã được đăng ký. Vui lòng chuyển sang Đăng nhập.' });
+  }
+
+  const uid = `shop_${crypto.randomBytes(8).toString('hex')}`;
+  const userRecord = {
+    uid,
+    displayName,
+    email: rawEmail,
+    phoneNumber: phone,
+    pwHash: hashPasswordScrypt(password),
+    createdAt: new Date().toISOString(),
+  };
+  dbData.users[uid] = userRecord;
+  writeDb(dbData);
+
+  const safeUser = { uid, displayName, email: rawEmail, phoneNumber: phone };
+  const token = signSessionToken(safeUser);
+  return res.json({ ok: true, token, user: safeUser });
+});
+
+app.post('/api/local/login', (req, res) => {
+  const identifier = String(req.body?.identifier || '').trim();
+  const password = String(req.body?.password || '');
+  if (!identifier || !password) {
+    return res.status(400).json({ ok: false, error: 'Vui lòng nhập đầy đủ Email/SĐT và Mật khẩu.' });
+  }
+  const dbData = readDb();
+  const low = identifier.toLowerCase();
+  const phone = normalizePhone(identifier);
+  const found = Object.values(dbData.users).find(
+    (u) => u.email === low || (u.phoneNumber && phone && u.phoneNumber === phone)
+  );
+  if (!found || !verifyPasswordScrypt(password, found.pwHash)) {
+    return res.status(401).json({ ok: false, error: 'Email/SĐT hoặc mật khẩu chưa chính xác.' });
+  }
+  const safeUser = { uid: found.uid, displayName: found.displayName, email: found.email, phoneNumber: found.phoneNumber || '' };
+  const token = signSessionToken(safeUser);
+  return res.json({ ok: true, token, user: safeUser });
+});
+
+app.get('/api/local/me', requireLocalAuth, (req, res) => {
+  const dbData = readDb();
+  const found = dbData.users[req.localUser.uid];
+  if (!found) return res.status(401).json({ ok: false, error: 'Tài khoản không tồn tại.' });
+  return res.json({
+    ok: true,
+    user: { uid: found.uid, displayName: found.displayName, email: found.email, phoneNumber: found.phoneNumber || '' },
+  });
+});
+
+app.post('/api/local/verify-password', requireLocalAuth, (req, res) => {
+  const password = String(req.body?.password || '');
+  const dbData = readDb();
+  const found = dbData.users[req.localUser.uid];
+  if (!found || !verifyPasswordScrypt(password, found.pwHash)) {
+    return res.status(401).json({ ok: false, error: 'Mật khẩu tài khoản chưa chính xác.' });
+  }
+  return res.json({ ok: true });
+});
+
+app.get('/api/local/state', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  return res.json({
+    ok: true,
+    settings: dbData.shops[uid] || null,
+    services: dbData.services.filter((x) => x.ownerId === uid),
+    supplies: dbData.supplies.filter((x) => x.ownerId === uid),
+    transfers: dbData.transfers.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+    expenses: dbData.expenses.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+  });
+});
+
+app.post('/api/local/seed-defaults', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  if (!dbData.shops[uid] && req.body?.settings) {
+    dbData.shops[uid] = { ...req.body.settings, ownerId: uid, updatedAt: new Date().toISOString() };
+  }
+  if (!dbData.services.some((s) => s.ownerId === uid) && Array.isArray(req.body?.services)) {
+    req.body.services.forEach((s, idx) => {
+      dbData.services.push({ ...s, id: `srv_${Date.now()}_${idx}`, ownerId: uid, createdAt: new Date().toISOString() });
+    });
+  }
+  if (!dbData.supplies.some((s) => s.ownerId === uid) && Array.isArray(req.body?.supplies)) {
+    req.body.supplies.forEach((s, idx) => {
+      dbData.supplies.push({ ...s, id: `sup_${Date.now()}_${idx}`, ownerId: uid, createdAt: new Date().toISOString() });
+    });
+  }
+  writeDb(dbData);
+  return res.json({ ok: true });
+});
+
+app.put('/api/local/settings', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  dbData.shops[uid] = {
+    ...(dbData.shops[uid] || {}),
+    ...req.body,
+    ownerId: uid,
+    updatedAt: new Date().toISOString(),
+  };
+  writeDb(dbData);
+  return res.json({ ok: true, settings: dbData.shops[uid] });
+});
+
+for (const col of ['services', 'supplies', 'transfers', 'expenses']) {
+  app.post(`/api/local/${col}`, requireLocalAuth, (req, res) => {
+    const uid = req.localUser.uid;
+    const dbData = readDb();
+    const item = {
+      ...req.body,
+      id: `${col.slice(0, 3)}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      ownerId: uid,
+      createdAt: req.body?.createdAt || new Date().toISOString(),
+    };
+    dbData[col].unshift(item);
+    writeDb(dbData);
+    return res.json({ ok: true, item });
+  });
+
+  app.put(`/api/local/${col}/:id`, requireLocalAuth, (req, res) => {
+    const uid = req.localUser.uid;
+    const dbData = readDb();
+    const idx = dbData[col].findIndex((x) => x.id === req.params.id && x.ownerId === uid);
+    if (idx === -1) return res.status(404).json({ ok: false, error: 'Không tìm thấy bản ghi.' });
+    dbData[col][idx] = { ...dbData[col][idx], ...req.body, id: req.params.id, ownerId: uid };
+    writeDb(dbData);
+    return res.json({ ok: true, item: dbData[col][idx] });
+  });
+
+  app.delete(`/api/local/${col}/:id`, requireLocalAuth, (req, res) => {
+    const uid = req.localUser.uid;
+    const dbData = readDb();
+    dbData[col] = dbData[col].filter((x) => !(x.id === req.params.id && x.ownerId === uid));
+    writeDb(dbData);
+    return res.json({ ok: true });
+  });
+}
+
+// 2-Factor Email OTP for switching accounts
+const switchOtpStore = new Map();
+
+app.post('/api/security/send-switch-otp', async (req, res) => {
+  try {
+    let email = String(req.body?.email || '').trim().toLowerCase();
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = await adminAuth.verifyIdToken(authHeader.slice(7).trim());
+        if (decoded?.email) email = decoded.email.toLowerCase();
+      } catch {
+        return res.status(401).json({ ok: false, error: 'Phiên đăng nhập không hợp lệ.' });
+      }
+    }
+    const shopName = String(req.body?.shopName || 'Nhà thuốc Đông y Huệ Vương Đường').trim();
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ ok: false, error: 'Email không hợp lệ.' });
+    }
+
+    const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER || '';
+    const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '';
+    if (!smtpUser || !smtpPass) {
+      return res.status(400).json({
+        ok: false,
+        needsSmtp: true,
+        error: 'Chưa cấu hình SMTP_USER / GMAIL_APP_PASSWORD trên máy chủ để gửi email.',
+      });
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    switchOtpStore.set(email, {
+      code,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+
+    const transporter = process.env.SMTP_HOST
+      ? nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT || 587),
+          secure: process.env.SMTP_SECURE === 'true',
+          auth: { user: smtpUser, pass: smtpPass },
+        })
+      : nodemailer.createTransport({
+          service: 'gmail',
+          auth: { user: smtpUser, pass: smtpPass },
+        });
+
+    await transporter.sendMail({
+      from: `"${shopName}" <${smtpUser}>`,
+      to: email,
+      subject: `[${shopName}] Mã xác nhận đổi tài khoản: ${code}`,
+      text: `Mã xác nhận 2 lớp để đổi tài khoản trên ${shopName} là: ${code}\n\nMã có hiệu lực trong 5 phút. Nếu không phải bạn thao tác, hãy bỏ qua email này.`,
+    });
+
+    return res.json({ ok: true, sent: true });
+  } catch (err) {
+    console.error('Send switch OTP error:', err);
+    return res.status(500).json({ ok: false, error: 'Không thể gửi email xác nhận. Kiểm tra lại cấu hình SMTP.' });
+  }
+});
+
+app.post('/api/security/verify-switch-otp', async (req, res) => {
+  let email = String(req.body?.email || '').trim().toLowerCase();
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    try {
+      const decoded = await adminAuth.verifyIdToken(authHeader.slice(7).trim());
+      if (decoded?.email) email = decoded.email.toLowerCase();
+    } catch {
+      return res.status(401).json({ ok: false, error: 'Phiên đăng nhập không hợp lệ.' });
+    }
+  }
+  const code = String(req.body?.code || '').trim();
+  const entry = switchOtpStore.get(email);
+  if (!entry) {
+    return res.status(400).json({ ok: false, error: 'Chưa có mã xác nhận hoặc mã đã hết hạn.' });
+  }
+  if (Date.now() > entry.expiresAt) {
+    switchOtpStore.delete(email);
+    return res.status(400).json({ ok: false, error: 'Mã xác nhận đã hết hạn (quá 5 phút). Vui lòng gửi lại.' });
+  }
+  if (entry.code !== code) {
+    return res.status(400).json({ ok: false, error: 'Mã xác nhận qua Email không đúng.' });
+  }
+  switchOtpStore.delete(email);
+  return res.json({ ok: true });
+});
+
+// Extract token from SePay / Casso / custom headers
+function extractWebhookSecret(req) {
+  const auth = req.headers.authorization || '';
+  if (auth.toLowerCase().startsWith('apikey ')) return auth.slice(7).trim();
+  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
+  return (
+    req.headers['x-webhook-secret'] ||
+    req.headers['secure-token'] ||
+    req.query.token ||
+    ''
+  ).toString().trim();
+}
+
+const BANK_KEYWORDS = [
+  ['Vietcombank', /\b(vietcombank|vcb|mbvcb)\b/i],
+  ['MB Bank', /\b(mb\s*bank|mbbank|quan\s*doi|\bmb\b)\b/i],
+  ['BIDV', /\b(bidv)\b/i],
+  ['VietinBank', /\b(vietinbank|vietin|ctg)\b/i],
+  ['ACB', /\b(acb|a\s*chau)\b/i],
+  ['VPBank', /\b(vpbank|vpb)\b/i],
+  ['TPBank', /\b(tpbank|tpb)\b/i],
+  ['Sacombank', /\b(sacombank|stb)\b/i],
+  ['Agribank', /\b(agribank|vba)\b/i],
+  ['VIB', /\b(vib)\b/i],
+  ['OCB', /\b(ocb)\b/i],
+  ['MSB', /\b(msb|maritime)\b/i],
+  ['HDBank', /\b(hdbank|hdb)\b/i],
+  ['SHB', /\b(shb)\b/i],
+  ['Eximbank', /\b(eximbank|eib)\b/i],
+  ['LPBank', /\b(lpbank|lienviet)\b/i],
+  ['MoMo', /\b(momo)\b/i],
+  ['ZaloPay', /\b(zalopay)\b/i],
+  ['Techcombank', /\b(techcombank|tcb)\b/i],
+];
+
+function detectBankName(text) {
+  for (const [label, regex] of BANK_KEYWORDS) {
+    if (regex.test(text)) return label;
+  }
+  return '';
+}
+
+function detectSenderName(text) {
+  const m =
+    text.match(/\bCT\s+tu\s+[A-Z0-9]+\s+([A-Za-zÀ-ỹ\s]{2,50}?)\s+toi\b/i) ||
+    text.match(/\.([A-Za-zÀ-ỹ][A-Za-zÀ-ỹ\s]{3,45}?)\s+(?:chuyen|chuyển)\s+tien\b/i) ||
+    text.match(/(?:người chuyển|nguoi chuyen|từ|tu|sender|from)\s*[:\-]\s*([A-Za-zÀ-ỹ0-9\s]{2,50}?)(?=\s*(?:-|–|\(|,|tại|tai|vào|vao|số|so|tk|nd|nội dung|noi dung|vcb|mb|bidv|acb|tpb|vpb|techcombank|vietcombank|vietinbank|sacombank|agribank|$))/i) ||
+    text.match(/^([A-ZÀ-Ỹ][A-ZÀ-Ỹ\s]{3,40})\s+(?:chuyển|chuyen|ck)\b/i);
+  if (m && m[1]) {
+    return m[1].trim().replace(/\s+/g, ' ');
+  }
+  return '';
+}
+
+function detectSenderAccount(text) {
+  const m = text.match(/\bCT\s+tu\s+([A-Z0-9]{4,25})\s+[A-Za-zÀ-ỹ\s]{2,50}?\s+toi\b/i);
+  return m && m[1] ? m[1].trim() : '';
+}
+
+// Normalize SePay, Casso, or raw Android push notification payloads
+function parseBankPayload(body) {
+  // 1. Casso v2 format: { error: 0, data: [ { tid, description, amount, when, ... } ] }
+  if (Array.isArray(body?.data)) {
+    return body.data
+      .filter((tx) => Number(tx.amount) > 0)
+      .map((tx) => ({
+        amount: Math.round(Number(tx.amount)),
+        bankRef: String(tx.tid || tx.id || `CASSO-${Date.now()}`),
+        transferContent: String(tx.description || 'Chuyển khoản ngân hàng'),
+        customerName: String(tx.corresponsiveName || 'Khách chuyển khoản'),
+        senderBank: String(tx.corresponsiveBankName || detectBankName(String(tx.description || ''))),
+        createdAt: tx.when ? new Date(tx.when).toISOString() : new Date().toISOString(),
+      }));
+  }
+
+  // 2. Raw phone notification text (e.g. MacroDroid / Tasker forwarding Techcombank push notification)
+  const rawText = body?.text || body?.notification || body?.message;
+  if (typeof rawText === 'string' && rawText.trim()) {
+    const cleanedText = rawText
+      .replace(/\{(?:not_text|not_title|notification|not_text_big)\}/gi, '')
+      .replace(/\[(?:not_text|not_title|notification|not_text_big)\]/gi, '')
+      .trim();
+    if (
+      /\-\s*(?:VND|VNĐ|đ|d)?\s*[\d.,]+/i.test(cleanedText) &&
+      !/\+\s*(?:VND|VNĐ|đ|d)?\s*[\d.,]+/i.test(cleanedText)
+    ) {
+      return [];
+    }
+    const amtMatch =
+      cleanedText.match(/\+\s*(?:VND|VNĐ|đ|d)?\s*([\d.,]+)/i) ||
+      cleanedText.match(/(?:số tiền|giao dịch|nhận)\s*:?\s*\+?\s*(?:VND|VNĐ)?\s*([\d.,]+)\s*(?:VND|đ)?/i);
+    if (amtMatch) {
+      const parsedAmt = Math.round(Number(amtMatch[1].replace(/[.,]/g, '')));
+      if (parsedAmt > 0) {
+        const ftMatch =
+          cleanedText.match(/(FT[A-Z0-9]{6,16})/i) ||
+          cleanedText.match(/\bMBVCB\.(\d{6,16})\b/i);
+        const bankRef = ftMatch
+          ? ftMatch[1].toUpperCase()
+          : `NOTI-${parsedAmt}-${Math.floor(Date.now() / 10000)}`;
+        const senderName = String(body?.senderName || detectSenderName(cleanedText) || 'Khách chuyển khoản');
+        const detectedBank = String(body?.senderBank || detectBankName(cleanedText) || '');
+        const senderAcct = detectSenderAccount(cleanedText);
+        const senderBank = [detectedBank, senderAcct ? `STK: ${senderAcct}` : '']
+          .filter(Boolean)
+          .join(' • ')
+          .slice(0, 80);
+        return [
+          {
+            amount: parsedAmt,
+            bankRef,
+            transferContent: cleanedText.slice(0, 280),
+            customerName: senderName,
+            senderBank,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+      }
+    }
+  }
+
+  // 3. SePay / generic numeric format
+  const rawAmount = body?.transferAmount ?? body?.amount ?? 0;
+  const amount = Math.round(Number(rawAmount));
+  if (body?.transferType && body.transferType !== 'in') {
+    return [];
+  }
+  if (amount <= 0) return [];
+
+  const desc = String(body.content || body.description || 'Chuyển khoản ngân hàng');
+  return [
+    {
+      amount,
+      bankRef: String(body.referenceCode || body.id || body.bankRef || `SEPAY-${Date.now()}`),
+      transferContent: desc,
+      customerName: String(body.senderName || body.customerName || detectSenderName(desc) || 'Khách chuyển khoản'),
+      senderBank: String(body.senderBank || body.gateway || detectBankName(desc) || ''),
+      createdAt: body.transactionDate
+        ? new Date(body.transactionDate.replace(' ', 'T') + '+07:00').toISOString()
+        : new Date().toISOString(),
+    },
+  ];
+}
+
+async function processBankWebhook(shopId, providedToken, rawPayload, res) {
+  try {
+    if (!providedToken) {
+      return res.status(401).json({ error: 'Missing webhook authorization token' });
+    }
+
+    let shop = null;
+    if (hasRealFirebase && adminDb) {
+      const shopSnap = await adminDb.collection('shops').doc(shopId).get();
+      if (!shopSnap.exists) {
+        return res.status(404).json({ error: 'Shop not found' });
+      }
+      shop = shopSnap.data();
+    } else {
+      const dbData = readDb();
+      shop = dbData.shops[shopId];
+      if (!shop) {
+        return res.status(404).json({ error: 'Shop not found' });
+      }
+    }
+    if (!shop?.webhookToken || shop.webhookToken !== providedToken) {
+      return res.status(403).json({ error: 'Invalid webhook token' });
+    }
+
+    let payload = rawPayload;
+    if (typeof payload === 'string') {
+      try {
+        payload = JSON.parse(payload);
+      } catch {
+        const flattened = payload
+          .replace(/^\s*\{\s*"(?:text|notification|message)"\s*:\s*"/i, '')
+          .replace(/"\s*\}\s*$/, '')
+          .replace(/[\r\n]+/g, ' ')
+          .trim();
+        payload = { text: flattened };
+      }
+    }
+
+    const items = parseBankPayload(payload);
+    console.log('Webhook bank payload:', {
+      shopId,
+      keys: Object.keys(payload || {}),
+      textPreview: String(payload?.text || payload?.notification || payload?.message || '').slice(0, 140),
+      parsedCount: items.length,
+    });
+    if (items.length === 0) {
+      return res.json({ success: true, recorded: 0 });
+    }
+
+    let recorded = 0;
+    if (hasRealFirebase && adminDb) {
+      for (const tx of items) {
+        const existing = await adminDb
+          .collection('transfers')
+          .where('ownerId', '==', shopId)
+          .where('bankRef', '==', tx.bankRef)
+          .limit(1)
+          .get();
+
+        if (!existing.empty) continue;
+
+        await adminDb.collection('transfers').add({
+          ownerId: shopId,
+          amount: tx.amount,
+          customerName: tx.customerName,
+          senderBank: tx.senderBank || '',
+          serviceName: 'Chuyển khoản tự động vào TK',
+          transferContent: tx.transferContent,
+          bankRef: tx.bankRef,
+          source: 'webhook',
+          createdAt: tx.createdAt,
+        });
+        recorded++;
+      }
+    } else {
+      const dbData = readDb();
+      for (const tx of items) {
+        const exists = dbData.transfers.some((t) => t.ownerId === shopId && t.bankRef === tx.bankRef);
+        if (exists) continue;
+        dbData.transfers.unshift({
+          id: `tra_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+          ownerId: shopId,
+          amount: tx.amount,
+          customerName: tx.customerName,
+          senderBank: tx.senderBank || '',
+          serviceName: 'Chuyển khoản tự động vào TK',
+          transferContent: tx.transferContent,
+          bankRef: tx.bankRef,
+          source: 'webhook',
+          createdAt: tx.createdAt,
+        });
+        recorded++;
+      }
+      if (recorded > 0) writeDb(dbData);
+    }
+
+    return res.json({ success: true, recorded });
+  } catch (err) {
+    console.error('Webhook error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+// Real-time Bank Webhook endpoint
+app.post('/api/webhook/bank/:shopId', (req, res) => {
+  return processBankWebhook(req.params.shopId, extractWebhookSecret(req), req.body, res);
+});
+
+// Simplified 1-URL Webhook endpoint for iPhone Shortcuts (GET ?text=... or POST)
+app.all('/api/webhook/quick/:shopId/:token', (req, res) => {
+  const queryText = req.query?.text || req.query?.msg || req.query?.message;
+  const payload = queryText ? { text: String(queryText) } : req.body;
+  return processBankWebhook(req.params.shopId, req.params.token, payload, res);
+});
+
+// Authenticated endpoint to test/simulate an incoming bank webhook for the signed-in owner
+app.post('/api/webhook/simulate', async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const idToken = authHeader.slice(7).trim();
+    let uid = '';
+    if (hasRealFirebase && adminAuth) {
+      const decoded = await adminAuth.verifyIdToken(idToken);
+      uid = decoded.uid;
+    } else {
+      const session = verifySessionToken(idToken);
+      if (!session) return res.status(401).json({ error: 'Invalid token' });
+      uid = session.uid;
+    }
+
+    const amount = Math.round(Number(req.body?.amount) || 179000);
+    const bankRef = String(req.body?.bankRef || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`);
+    const transferContent = String(req.body?.transferContent || 'Tu: NGUYEN MINH ANH - VCB CK THUOC DONG Y');
+    const customerName = String(req.body?.customerName || 'NGUYEN MINH ANH');
+    const senderBank = String(req.body?.senderBank || 'Vietcombank');
+
+    if (hasRealFirebase && adminDb) {
+      await adminDb.collection('transfers').add({
+        ownerId: uid,
+        amount,
+        customerName,
+        senderBank,
+        serviceName: 'Chuyển khoản tự động từ thông báo',
+        transferContent,
+        bankRef,
+        source: 'webhook',
+        createdAt: new Date().toISOString(),
+      });
+    } else {
+      const dbData = readDb();
+      dbData.transfers.unshift({
+        id: `tra_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+        ownerId: uid,
+        amount,
+        customerName,
+        senderBank,
+        serviceName: 'Chuyển khoản tự động từ thông báo',
+        transferContent,
+        bankRef,
+        source: 'webhook',
+        createdAt: new Date().toISOString(),
+      });
+      writeDb(dbData);
+    }
+
+    return res.json({ success: true, bankRef, amount });
+  } catch (err) {
+    console.error('Simulate webhook error:', err);
+    return res.status(401).json({ error: 'Invalid token' });
+  }
+});
+
+// Serve built Vite SPA
+const distDir = path.join(__dirname, 'dist');
+app.use(express.static(distDir));
+app.get('/{*splat}', (_req, res) => {
+  res.sendFile(path.join(distDir, 'index.html'));
+});
+
+const port = Number(process.env.PORT) || 8080;
+const host = process.env.HOST || '0.0.0.0';
+app.listen(port, host, () => {
+  console.log(`Hue Vuong Duong server listening on http://localhost:${port}`);
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        console.log(`  -> Mo tren dien thoai (cung Wi-Fi): http://${net.address}:${port}/`);
+      }
+    }
+  }
+});
