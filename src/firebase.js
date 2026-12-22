@@ -14,7 +14,8 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+const configModules = import.meta.glob('../firebase-applet-config.json', { eager: true });
+const firebaseConfig = configModules['../firebase-applet-config.json']?.default || {};
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig?.apiKey && firebaseConfig.apiKey !== 'YOUR_API_KEY'
