@@ -2019,6 +2019,53 @@ export default function App() {
             </a>
           )}
 
+          <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px dashed var(--border-strong)' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ width: '100%', fontWeight: 700 }}
+              onClick={() => {
+                setUser({
+                  uid: 'demo-local',
+                  displayName: 'Bản xem trước (Chưa đăng ký)',
+                  email: 'xemthu@huevuongduong.vn',
+                });
+                if (transfers.length === 0) {
+                  setTransfers([
+                    {
+                      id: 'demo-tr-1',
+                      amount: 450000,
+                      customerName: 'Nguyễn Thị Lan',
+                      senderBank: 'Vietcombank',
+                      serviceName: 'Thang bổ khí huyết (3 thang)',
+                      transferContent: 'NGUYEN THI LAN CK THUOC THANG',
+                      bankRef: 'FT2635600123',
+                      source: 'webhook',
+                      createdAt: new Date().toISOString(),
+                    },
+                  ]);
+                }
+                if (customers.length === 0) {
+                  setCustomers([
+                    {
+                      id: 'demo-cust-1',
+                      name: 'Nguyễn Thị Lan',
+                      phone: '0912345678',
+                      totalSpent: 5400000,
+                      ordersCount: 6,
+                      returnedCount: 0,
+                      points: 540,
+                      notes: 'Đau mỏi vai gáy, hợp thang Độc hoạt tang ký sinh',
+                    },
+                  ]);
+                }
+                showToast('Đang mở Bản xem trước toàn bộ ứng dụng!');
+              }}
+            >
+              <Sparkles size={16} /> Bản xem trước toàn bộ App (Không cần đăng ký)
+            </button>
+          </div>
+
           {isStandalone ? (
             <div
               style={{
@@ -2218,6 +2265,33 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
+        {user?.uid === 'demo-local' && (
+          <div
+            className="card"
+            style={{
+              marginBottom: 14,
+              background: '#EFF6FF',
+              borderColor: '#93C5FD',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+              fontSize: 13,
+            }}
+          >
+            <span style={{ color: '#1E3A8A', fontWeight: 600 }}>
+              Bạn đang xem <strong>Bản xem trước</strong> (dữ liệu dùng thử). Đăng nhập hoặc Đăng ký để lưu dữ liệu nhà thuốc của bạn.
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setUser(null)}
+            >
+              <LogIn size={14} /> Đăng nhập / Đăng ký
+            </button>
+          </div>
+        )}
         {(!isOnline || offlineCount > 0) && (
           <div
             className="card"
