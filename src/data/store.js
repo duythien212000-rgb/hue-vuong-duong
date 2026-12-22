@@ -1,0 +1,508 @@
+export const VIETQR_BANKS = [
+  { id: 'TCB', name: 'Techcombank' },
+  { id: 'MB', name: 'MB Bank (Quân Đội)' },
+  { id: 'VCB', name: 'Vietcombank' },
+  { id: 'BIDV', name: 'BIDV' },
+  { id: 'ACB', name: 'ACB (Á Châu)' },
+  { id: 'VPB', name: 'VPBank' },
+  { id: 'TPB', name: 'TPBank' },
+  { id: 'VBA', name: 'Agribank' },
+];
+
+export const APP_THEMES = [
+  {
+    id: 'herbal-gold',
+    name: 'Thảo Mộc Hoàng Kim',
+    desc: 'Sáng ấm, xanh thảo dược & vàng đồng sang trọng',
+    colors: ['#FAF7F2', '#2B5B32', '#B8863B'],
+    vars: {
+      '--bg-canvas': '#FAF7F2',
+      '--bg-subtle': '#EFF4EE',
+      '--bg-hover': '#E1ECE0',
+      '--brand-primary': '#2B5B32',
+      '--brand-primary-hover': '#1E4223',
+      '--brand-primary-soft': '#E9F3EA',
+      '--brand-accent': '#B8863B',
+      '--brand-accent-soft': '#FBF4E6',
+      '--text-primary': '#261C15',
+      '--text-secondary': '#5C4B3E',
+      '--text-muted': '#8E7D70',
+      '--border-hairline': '#E6DFD5',
+      '--border-strong': '#D2C6B8',
+    },
+  },
+  {
+    id: 'jade-champagne',
+    name: 'Ngọc Bích Thanh Nhã',
+    desc: 'Nền ngọc sáng mát, xanh lục bảo & vàng champagne',
+    colors: ['#F4F9F7', '#146B56', '#C29B48'],
+    vars: {
+      '--bg-canvas': '#F4F9F7',
+      '--bg-subtle': '#E7F1ED',
+      '--bg-hover': '#D8E8E2',
+      '--brand-primary': '#146B56',
+      '--brand-primary-hover': '#0E5141',
+      '--brand-primary-soft': '#E4F3EE',
+      '--brand-accent': '#C29B48',
+      '--brand-accent-soft': '#FBF5E6',
+      '--text-primary': '#162823',
+      '--text-secondary': '#456159',
+      '--text-muted': '#748E86',
+      '--border-hairline': '#DCE8E3',
+      '--border-strong': '#C2D6CE',
+    },
+  },
+  {
+    id: 'ivory-bronze',
+    name: 'Sứ Trắng Hoàng Gia',
+    desc: 'Kem ngà tinh tế, nâu gỗ trầm & ánh kim quý phái',
+    colors: ['#FBF9F5', '#5C3A21', '#C5963E'],
+    vars: {
+      '--bg-canvas': '#FBF9F5',
+      '--bg-subtle': '#F3EDE4',
+      '--bg-hover': '#E8DDD0',
+      '--brand-primary': '#5C3A21',
+      '--brand-primary-hover': '#452A17',
+      '--brand-primary-soft': '#F4ECE4',
+      '--brand-accent': '#C5963E',
+      '--brand-accent-soft': '#FCF4E4',
+      '--text-primary': '#2B1D12',
+      '--text-secondary': '#634E3E',
+      '--text-muted': '#968272',
+      '--border-hairline': '#EAE1D5',
+      '--border-strong': '#D7C8B5',
+    },
+  },
+  {
+    id: 'crimson-gold',
+    name: 'Hồ Điệp Son Vàng',
+    desc: 'Nền trắng ngà, đỏ son cổ điển & vàng đồng',
+    colors: ['#FDF8F5', '#8B1E24', '#C9933B'],
+    vars: {
+      '--bg-canvas': '#FDF8F5',
+      '--bg-subtle': '#F7EBE8',
+      '--bg-hover': '#F0DCD7',
+      '--brand-primary': '#8B1E24',
+      '--brand-primary-hover': '#6E151A',
+      '--brand-primary-soft': '#FBEAEC',
+      '--brand-accent': '#C9933B',
+      '--brand-accent-soft': '#FDF4E3',
+      '--text-primary': '#2A1517',
+      '--text-secondary': '#6B4C4E',
+      '--text-muted': '#9E8284',
+      '--border-hairline': '#EEDAD7',
+      '--border-strong': '#DFC2BE',
+    },
+  },
+];
+
+export function getSavedThemeId() {
+  try {
+    return localStorage.getItem('hvd_theme') || 'herbal-gold';
+  } catch {
+    return 'herbal-gold';
+  }
+}
+
+export function applyTheme(themeId) {
+  const theme = APP_THEMES.find((t) => t.id === themeId) || APP_THEMES[0];
+  if (typeof document !== 'undefined') {
+    const root = document.documentElement;
+    Object.entries(theme.vars).forEach(([k, v]) => root.style.setProperty(k, v));
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', theme.vars['--brand-primary']);
+  }
+  try {
+    localStorage.setItem('hvd_theme', theme.id);
+  } catch {}
+  return theme.id;
+}
+
+function pinKey(uid) {
+  return uid ? `hvd_pin_${uid}` : 'hvd_security_pin_hash';
+}
+
+export async function hashSecurityPin(pin) {
+  const text = `hvd_pin_${String(pin).trim()}`;
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return btoa(text);
+}
+
+export function hasSecurityPin(uid, remoteHash = '') {
+  if (remoteHash) return true;
+  try {
+    return Boolean(localStorage.getItem(pinKey(uid)) || localStorage.getItem('hvd_security_pin_hash'));
+  } catch {
+    return false;
+  }
+}
+
+export async function saveSecurityPin(pin, uid) {
+  const hash = await hashSecurityPin(pin);
+  try {
+    localStorage.setItem(pinKey(uid), hash);
+  } catch {}
+  return hash;
+}
+
+export async function verifySecurityPin(pin, uid, remoteHash = '') {
+  try {
+    const saved = remoteHash || localStorage.getItem(pinKey(uid)) || localStorage.getItem('hvd_security_pin_hash');
+    if (!saved) return false;
+    const hash = await hashSecurityPin(pin);
+    return saved === hash;
+  } catch {
+    return false;
+  }
+}
+
+export const SERVICE_CATEGORIES = [
+  'Thuốc thang',
+  'Bài thuốc gia truyền',
+  'Cao - Hoàn - Tán',
+  'Châm cứu - Bấm huyệt',
+  'Khám & Tư vấn',
+];
+
+export const EXPENSE_CATEGORIES = [
+  'Nhập dược liệu khô',
+  'Bao bì & Sắc thuốc',
+  'Trang thiết bị',
+  'Điện nước & Mặt bằng',
+  'Khác',
+];
+
+export const DEFAULT_SETTINGS = {
+  shopName: 'Nhà thuốc Đông y Huệ Vương Đường',
+  slogan: 'Tinh hoa Y học Cổ truyền',
+  bankId: 'VCB',
+  accountNumber: '9866606791',
+  accountName: 'NGUYEN DUY THIEN',
+};
+
+export const DEFAULT_SERVICES = [
+  {
+    name: 'Bài thuốc Tứ Vật Thang — Bổ Huyết (1 thang)',
+    duration: '100g khô',
+    price: 85000,
+    importPrice: 48000,
+    dryWeight: 100,
+    category: 'Thuốc thang',
+    ingredients: [
+      { name: 'Thục địa (củ sấy khô)', grams: 30, importPricePerKg: 170000, sellPricePerKg: 260000 },
+      { name: 'Đương quy (thái lát khô)', grams: 25, importPricePerKg: 240000, sellPricePerKg: 380000 },
+      { name: 'Bạch thược (thái lát khô)', grams: 25, importPricePerKg: 210000, sellPricePerKg: 320000 },
+      { name: 'Xuyên khung (thái lát khô)', grams: 20, importPricePerKg: 230000, sellPricePerKg: 350000 },
+    ],
+  },
+  {
+    name: 'Bài thuốc Độc Hoạt Tang Ký Sinh — Xương Khớp (1 thang)',
+    duration: '130g khô',
+    price: 115000,
+    importPrice: 65000,
+    dryWeight: 130,
+    category: 'Bài thuốc gia truyền',
+    ingredients: [
+      { name: 'Độc hoạt (rễ khô thái lát)', grams: 15, importPricePerKg: 210000, sellPricePerKg: 330000 },
+      { name: 'Tang ký sinh (cành lá khô)', grams: 20, importPricePerKg: 110000, sellPricePerKg: 180000 },
+      { name: 'Đỗ trọng (vỏ khô)', grams: 15, importPricePerKg: 160000, sellPricePerKg: 250000 },
+      { name: 'Ngưu tất Nam (rễ khô)', grams: 15, importPricePerKg: 110000, sellPricePerKg: 180000 },
+      { name: 'Đương quy (thái lát khô)', grams: 15, importPricePerKg: 240000, sellPricePerKg: 380000 },
+      { name: 'Bạch thược (thái lát khô)', grams: 15, importPricePerKg: 210000, sellPricePerKg: 320000 },
+      { name: 'Thục địa (củ sấy khô)', grams: 15, importPricePerKg: 170000, sellPricePerKg: 260000 },
+      { name: 'Xuyên khung (thái lát khô)', grams: 10, importPricePerKg: 230000, sellPricePerKg: 350000 },
+      { name: 'Chích thảo (cam thảo chích)', grams: 10, importPricePerKg: 120000, sellPricePerKg: 185000 },
+    ],
+  },
+  {
+    name: 'Bài thuốc Bổ Trung Ích Khí (1 thang)',
+    duration: '120g khô',
+    price: 95000,
+    importPrice: 54000,
+    dryWeight: 120,
+    category: 'Thuốc thang',
+    ingredients: [
+      { name: 'Hoàng kỳ sao (thái lát khô)', grams: 25, importPricePerKg: 160000, sellPricePerKg: 250000 },
+      { name: 'Đảng sâm (rễ khô)', grams: 20, importPricePerKg: 280000, sellPricePerKg: 420000 },
+      { name: 'Bạch truật (thái lát khô)', grams: 20, importPricePerKg: 130000, sellPricePerKg: 200000 },
+      { name: 'Đương quy (thái lát khô)', grams: 15, importPricePerKg: 240000, sellPricePerKg: 380000 },
+      { name: 'Trần bì (vỏ quýt khô)', grams: 15, importPricePerKg: 65000, sellPricePerKg: 105000 },
+      { name: 'Chích thảo (cam thảo chích)', grams: 15, importPricePerKg: 120000, sellPricePerKg: 185000 },
+      { name: 'Gừng khô (can khương)', grams: 10, importPricePerKg: 80000, sellPricePerKg: 125000 },
+    ],
+  },
+  {
+    name: 'Khám bệnh & Bắt mạch Đông y',
+    duration: '30 phút',
+    price: 100000,
+    importPrice: 0,
+    dryWeight: 0,
+    category: 'Khám & Tư vấn',
+  },
+  {
+    name: 'Châm cứu & Xoa bóp bấm huyệt',
+    duration: '45 phút',
+    price: 180000,
+    importPrice: 0,
+    dryWeight: 0,
+    category: 'Châm cứu - Bấm huyệt',
+  },
+  {
+    name: 'Công sắc thuốc & Đóng túi chân không',
+    duration: '1 thang',
+    price: 20000,
+    importPrice: 5000,
+    dryWeight: 0,
+    category: 'Cao - Hoàn - Tán',
+  },
+];
+
+export const DEFAULT_SUPPLIES = [
+  // Nhóm Bổ Khí Huyết & Hoạt Huyết (Trang 1)
+  { name: 'Đương quy (thái lát khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 240000, sellPricePerKg: 380000, imageUrl: '/herbs/duong-quy.jpg' },
+  { name: 'Hoàng kỳ sao (thái lát khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 160000, sellPricePerKg: 250000, imageUrl: '/herbs/hoang-ky.jpg' },
+  { name: 'Đảng sâm (rễ khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 280000, sellPricePerKg: 420000, imageUrl: '/herbs/dang-sam.jpg' },
+  { name: 'Bạch truật (thái lát khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 130000, sellPricePerKg: 200000, imageUrl: '/herbs/bach-truat.jpg' },
+  { name: 'Thục địa (củ sấy khô)', stock: 1500, minStock: 300, unit: 'g', importPricePerKg: 170000, sellPricePerKg: 260000, imageUrl: '/herbs/thuc-dia.jpg' },
+  { name: 'Bạch thược (thái lát khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 210000, sellPricePerKg: 320000, imageUrl: '/herbs/bach-thuoc.jpg' },
+  { name: 'Xuyên khung (thái lát khô)', stock: 2000, minStock: 400, unit: 'g', importPricePerKg: 230000, sellPricePerKg: 350000, imageUrl: '/herbs/xuyen-khung.jpg' },
+  { name: 'Kỷ tử ăn (khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 160000, sellPricePerKg: 240000, imageUrl: '/herbs/ky-tu.jpg' },
+  { name: 'Hồng hoa (khô)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 300000, sellPricePerKg: 460000, imageUrl: '/herbs/hong-hoa.jpg' },
+  { name: 'Đào nhân (khô)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 150000, sellPricePerKg: 230000, imageUrl: '/herbs/dao-nhan.jpg' },
+  // Nhóm Mạnh Gân Cốt - Xương Khớp (Trang 1 & bổ sung)
+  { name: 'Đỗ trọng (vỏ khô)', stock: 2000, minStock: 400, unit: 'g', importPricePerKg: 160000, sellPricePerKg: 250000, imageUrl: '/herbs/do-trong.jpg' },
+  { name: 'Ngưu tất Nam (rễ khô)', stock: 2000, minStock: 400, unit: 'g', importPricePerKg: 110000, sellPricePerKg: 180000, imageUrl: '/herbs/nguu-tat.jpg' },
+  { name: 'Tục đoạn (rễ khô)', stock: 2000, minStock: 400, unit: 'g', importPricePerKg: 130000, sellPricePerKg: 200000, imageUrl: '/herbs/tuc-doan.jpg' },
+  { name: 'Độc hoạt (rễ khô thái lát)', stock: 1800, minStock: 400, unit: 'g', importPricePerKg: 210000, sellPricePerKg: 330000, imageUrl: '/herbs/doc-hoat.jpg' },
+  { name: 'Tang ký sinh (cành lá khô)', stock: 3000, minStock: 500, unit: 'g', importPricePerKg: 110000, sellPricePerKg: 180000, imageUrl: '/herbs/tang-ky-sinh.jpg' },
+  { name: 'Kê huyết đằng (thân lát khô)', stock: 4000, minStock: 600, unit: 'g', importPricePerKg: 80000, sellPricePerKg: 130000, imageUrl: '/herbs/ke-huyet-dang.jpg' },
+  { name: 'Cốt toái bổ (thân rễ khô)', stock: 2500, minStock: 500, unit: 'g', importPricePerKg: 95000, sellPricePerKg: 150000, imageUrl: '/herbs/cot-toai-bo.jpg' },
+  // Nhóm An Thần - Hóa Đàm - Thanh Nhiệt (Trang 2)
+  { name: 'Bạch chỉ (khô)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 80000, sellPricePerKg: 130000, imageUrl: '/herbs/bach-chi.jpg' },
+  { name: 'Phụ tử chế (khô)', stock: 500, minStock: 100, unit: 'g', importPricePerKg: 210000, sellPricePerKg: 320000, imageUrl: '/herbs/phu-tu-che.jpg' },
+  { name: 'Hoạt thạch (bột/khoáng)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 55000, sellPricePerKg: 90000, imageUrl: '/herbs/hoat-thach.jpg' },
+  { name: 'Đậu xanh nguyên hạt (khô)', stock: 2000, minStock: 500, unit: 'g', importPricePerKg: 38000, sellPricePerKg: 55000, imageUrl: '/herbs/dau-xanh.jpg' },
+  { name: 'Hạt sen (khô)', stock: 1000, minStock: 300, unit: 'g', importPricePerKg: 130000, sellPricePerKg: 200000, imageUrl: '/herbs/hat-sen.jpg' },
+  { name: 'Viễn chí (khô)', stock: 800, minStock: 200, unit: 'g', importPricePerKg: 280000, sellPricePerKg: 430000, imageUrl: '/herbs/vien-chi.jpg' },
+  { name: 'Táo nhân (toan táo nhân)', stock: 800, minStock: 200, unit: 'g', importPricePerKg: 260000, sellPricePerKg: 400000, imageUrl: '/herbs/tao-nhan.jpg' },
+  { name: 'Phục linh (bạch phục linh)', stock: 1500, minStock: 300, unit: 'g', importPricePerKg: 115000, sellPricePerKg: 180000, imageUrl: '/herbs/phuc-linh.jpg' },
+  { name: 'Chỉ thực (khô)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 95000, sellPricePerKg: 150000, imageUrl: '/herbs/chi-thuc.jpg' },
+  { name: 'Trần bì (vỏ quýt khô)', stock: 1200, minStock: 300, unit: 'g', importPricePerKg: 65000, sellPricePerKg: 105000, imageUrl: '/herbs/tran-bi.jpg' },
+  { name: 'Chích thảo (cam thảo chích)', stock: 1500, minStock: 300, unit: 'g', importPricePerKg: 120000, sellPricePerKg: 185000, imageUrl: '/herbs/chich-thao.jpg' },
+  { name: 'Bán hạ chế (chế gừng)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 130000, sellPricePerKg: 200000, imageUrl: '/herbs/ban-ha-che.jpg' },
+  { name: 'Gừng khô (can khương)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 80000, sellPricePerKg: 125000, imageUrl: '/herbs/gung-kho.jpg' },
+  { name: 'Trúc nhự (khô)', stock: 1000, minStock: 200, unit: 'g', importPricePerKg: 95000, sellPricePerKg: 150000, imageUrl: '/herbs/truc-nhu.jpg' },
+];
+
+export function calcDryWeightPrice(weightGrams, pricePerKg) {
+  const w = Number(weightGrams) || 0;
+  const p = Number(pricePerKg) || 0;
+  return Math.round((w * p) / 1000);
+}
+
+export function formatDots(n) {
+  const num = Math.round(Number(n) || 0);
+  return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+export function formatVND(amount) {
+  return formatDots(amount) + '₫';
+}
+
+export function parseMoney(str) {
+  return Number(String(str ?? '').replace(/[^\d]/g, '')) || 0;
+}
+
+export function formatMoneyInputValue(val) {
+  const raw = String(val ?? '').replace(/[^\d]/g, '');
+  return raw ? raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
+}
+
+export function formatDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} • ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+export function isSameDay(iso, date = new Date()) {
+  if (!iso) return false;
+  const d = new Date(iso);
+  return (
+    d.getFullYear() === date.getFullYear() &&
+    d.getMonth() === date.getMonth() &&
+    d.getDate() === date.getDate()
+  );
+}
+
+export function isWithinDays(iso, days) {
+  if (!iso) return false;
+  return Date.now() - new Date(iso).getTime() <= days * 24 * 3600 * 1000;
+}
+
+export function getVietQRUrl({ bankId, accountNumber, accountName, amount, addInfo }) {
+  if (!bankId || !accountNumber) return '';
+  const cleanAcc = accountNumber.replace(/\s+/g, '');
+  const params = new URLSearchParams();
+  if (amount > 0) params.set('amount', String(Math.round(amount)));
+  if (addInfo) params.set('addInfo', addInfo.slice(0, 50));
+  if (accountName) params.set('accountName', accountName);
+  return `https://img.vietqr.io/image/${bankId}-${cleanAcc}-compact2.png?${params.toString()}`;
+}
+
+export function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh'));
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Tệp ảnh không hợp lệ'));
+      img.onload = () => {
+        const maxDim = 480;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export function exportTransactionsCSV(transfers, expenses) {
+  const headers = ['Loại', 'Thời gian', 'Mã CK', 'Người chuyển', 'Ngân hàng chuyển', 'Nội dung', 'Số tiền (VND)'];
+  const rows = [
+    ...transfers.map((i) => [
+      i.source === 'webhook' ? 'THU CK TỰ ĐỘNG' : 'THU CK',
+      formatDateTime(i.createdAt),
+      i.bankRef || '',
+      i.customerName || 'Khách chuyển khoản',
+      i.senderBank || '',
+      i.serviceName || i.transferContent,
+      i.amount,
+    ]),
+    ...expenses.map((e) => [
+      'CHI VẬT TƯ',
+      formatDateTime(e.createdAt),
+      '',
+      '',
+      e.category,
+      e.title,
+      -Math.abs(e.amount),
+    ]),
+  ];
+
+  const csvContent =
+    '\uFEFF' +
+    [headers, ...rows]
+      .map((r) => r.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `so-quy-hue-vuong-duong-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const BANK_SMS_KEYWORDS = [
+  ['Vietcombank', /\b(vietcombank|vcb|mbvcb)\b/i],
+  ['Techcombank', /\b(techcombank|tcb)\b/i],
+  ['MB Bank', /\b(mb\s*bank|mbbank|quan\s*doi|\bmb\b)\b/i],
+  ['BIDV', /\b(bidv)\b/i],
+  ['VietinBank', /\b(vietinbank|vietin|ctg)\b/i],
+  ['ACB', /\b(acb|a\s*chau)\b/i],
+  ['VPBank', /\b(vpbank|vpb)\b/i],
+  ['TPBank', /\b(tpbank|tpb)\b/i],
+  ['Sacombank', /\b(sacombank|stb)\b/i],
+  ['Agribank', /\b(agribank|vba)\b/i],
+  ['VIB', /\b(vib)\b/i],
+  ['OCB', /\b(ocb)\b/i],
+  ['MSB', /\b(msb|maritime)\b/i],
+  ['HDBank', /\b(hdbank|hdb)\b/i],
+  ['SHB', /\b(shb)\b/i],
+  ['MoMo', /\b(momo)\b/i],
+  ['ZaloPay', /\b(zalopay)\b/i],
+];
+
+function detectBankLabel(text) {
+  for (const [label, regex] of BANK_SMS_KEYWORDS) {
+    if (regex.test(text)) return label;
+  }
+  return '';
+}
+
+function detectSenderFromText(text) {
+  const m =
+    text.match(/\bCT\s+tu\s+[A-Z0-9]+\s+([A-Za-zÀ-ỹ\s]{2,50}?)\s+toi\b/i) ||
+    text.match(/\.([A-Za-zÀ-ỹ][A-Za-zÀ-ỹ\s]{3,45}?)\s+(?:chuyen|chuyển)\s+tien\b/i) ||
+    text.match(/(?:người chuyển|nguoi chuyen|từ|tu|sender|from)\s*[:\-]\s*([A-Za-zÀ-ỹ0-9\s]{2,50}?)(?=\s*(?:-|–|\(|,|tại|tai|vào|vao|số|so|tk|nd|nội dung|noi dung|vcb|mb|bidv|acb|tpb|vpb|techcombank|vietcombank|vietinbank|sacombank|agribank|$))/i) ||
+    text.match(/(?:Ref|ND|Nội dung)[:\s]+([A-ZÀ-Ỹ][A-ZÀ-Ỹ\s]{3,35}?)(?=\s+(?:chuyen|ck|thanh|mua|don|thuoc|$))/i) ||
+    text.match(/^([A-ZÀ-Ỹ][A-ZÀ-Ỹ\s]{3,40})\s+(?:chuyển|chuyen|ck)\b/i);
+  return m && m[1] ? m[1].trim().replace(/\s+/g, ' ') : '';
+}
+
+/**
+ * Parse one or multiple pasted bank SMS/notification lines into structured transfer candidates.
+ */
+export function parseBankSmsLines(rawText) {
+  if (!rawText || !rawText.trim()) return [];
+  const lines = rawText
+    .split(/\r?\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  return lines.map((line, idx) => {
+    const isDebit =
+      /\-\s*(?:VND|VNĐ|đ|d)?\s*[\d.,]+/i.test(line) &&
+      !/\+\s*(?:VND|VNĐ|đ|d)?\s*[\d.,]+/i.test(line);
+
+    const amtMatch =
+      line.match(/\+\s*(?:VND|VNĐ|đ|d)?\s*([\d.,]+)/i) ||
+      line.match(/(?:nhận|nhan|cộng|cong|biến động|bien dong|so tien|số tiền)\s*[:+]?\s*([\d.,]+)\s*(?:VND|VNĐ|đ|d)\b/i) ||
+      line.match(/([\d.,]{4,})\s*(?:VND|VNĐ|đ)\b/i);
+
+    const amount = amtMatch ? Number(amtMatch[1].replace(/[.,]/g, '')) : 0;
+    const refMatch = line.match(/\b(FT\d{6,}|MB\d{6,}|VCB\d{6,}|REF[:\s]*[A-Z0-9]{5,})/i);
+    const bankRef = refMatch
+      ? refMatch[1].replace(/^REF[:\s]*/i, '').toUpperCase()
+      : `SMS${Date.now().toString().slice(-6)}${idx}`;
+
+    const senderBank = detectBankLabel(line);
+    const customerName = detectSenderFromText(line) || 'Khách chuyển khoản';
+
+    const contentMatch = line.match(/(?:Ref|ND|Nội dung|noi dung)\s*[:\-]?\s*(.+)$/i);
+    const transferContent = (contentMatch ? contentMatch[1] : line).slice(0, 140).trim();
+
+    return {
+      id: `parsed-${Date.now()}-${idx}`,
+      raw: line,
+      isDebit,
+      valid: !isDebit && amount >= 1000,
+      amount: amount >= 1000 ? amount : 0,
+      senderBank,
+      customerName,
+      serviceName: 'Thuốc thang Đông y',
+      transferContent,
+      bankRef,
+    };
+  });
+}
+

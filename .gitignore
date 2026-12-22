@@ -1,7 +1,8 @@
-node_modules
-dist
-data
-android-noti-sync
+/node_modules
+/dist
+/data
+/.vite
+/android-noti-sync
 *.zip
 *.exe
 *.pem
