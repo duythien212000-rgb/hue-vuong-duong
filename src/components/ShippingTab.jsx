@@ -37,6 +37,7 @@ export default function ShippingTab({
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [previewBatchOpen, setPreviewBatchOpen] = useState(false);
   const [form, setForm] = useState({
     customerName: '',
     customerPhone: '',
@@ -123,14 +124,9 @@ export default function ShippingTab({
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              onClick={() =>
-                printBatchShippingLabels(
-                  shipments.filter((s) => selectedIds.includes(s.id)),
-                  settings.shopName
-                )
-              }
+              onClick={() => setPreviewBatchOpen(true)}
             >
-              <Printer size={15} /> In {selectedIds.length} phiếu đã chọn
+              <Printer size={15} /> Xem trước &amp; In ({selectedIds.length}) phiếu
             </button>
           )}
           <button type="button" className="btn btn-primary btn-sm" onClick={() => setModalOpen(true)}>
@@ -353,6 +349,57 @@ export default function ShippingTab({
                 <PackageCheck size={16} /> Tạo vận đơn
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {previewBatchOpen && (
+        <div className="modal-backdrop" onClick={() => setPreviewBatchOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
+                Xem trước {selectedIds.length} phiếu gửi hàng
+              </h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPreviewBatchOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10, maxHeight: '60vh', overflowY: 'auto' }}>
+              {shipments
+                .filter((s) => selectedIds.includes(s.id))
+                .map((s) => (
+                  <div key={s.id} style={{ border: '1.5px solid #333', borderRadius: 8, padding: 10, fontSize: 12, background: '#fff' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #999', paddingBottom: 4, marginBottom: 6 }}>
+                      <strong>{settings.shopName || 'Huệ Vương Đường'}</strong>
+                      <span>{s.carrier || 'GHTK'} • {s.trackingCode}</span>
+                    </div>
+                    <div><strong>Người nhận:</strong> {s.customerName} — {s.customerPhone}</div>
+                    <div><strong>Địa chỉ:</strong> {s.address || 'Nhận tại quầy'}</div>
+                    <div><strong>Hàng:</strong> {s.itemsSummary} ({s.weightGram || 500}g)</div>
+                    <div style={{ marginTop: 6, padding: 5, background: '#F3F4F6', textAlign: 'center', fontWeight: 700 }}>
+                      THU HỘ (COD): {formatVND(s.codAmount || 0)}
+                    </div>
+                  </div>
+                ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setPreviewBatchOpen(false)}>
+                Đóng
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                onClick={() =>
+                  printBatchShippingLabels(
+                    shipments.filter((s) => selectedIds.includes(s.id)),
+                    settings.shopName
+                  )
+                }
+              >
+                <Printer size={15} /> In tất cả ngay
+              </button>
+            </div>
           </div>
         </div>
       )}
