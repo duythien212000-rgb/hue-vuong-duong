@@ -46,7 +46,7 @@ function getSessionSecret() {
   fs.writeFileSync(SECRET_FILE, s, 'utf8');
   return s;
 }
-const SESSION_SECRET = getSessionSecret();
+let SESSION_SECRET = process.env.SESSION_SECRET || getSessionSecret();
 
 function readDb() {
   try {
@@ -76,25 +76,58 @@ function readDb() {
   return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [], attendance: [], saasPayments: [] };
 }
 
-const pgPool = process.env.DATABASE_URL
+function getPgConnectionString(rawUrl) {
+  if (!rawUrl) return '';
+  try {
+    const u = new URL(rawUrl);
+    u.searchParams.delete('sslmode');
+    u.searchParams.delete('uselibpqcompat');
+    return u.toString();
+  } catch {
+    return String(rawUrl).replace(/[?&](sslmode|uselibpqcompat)=[^&]*/gi, '').replace(/\?$/, '');
+  }
+}
+
+const rawDatabaseUrl = process.env.DATABASE_URL || '';
+const isLocalPg = rawDatabaseUrl.includes('localhost') || rawDatabaseUrl.includes('127.0.0.1');
+const pgPool = rawDatabaseUrl
   ? new pg.Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: process.env.DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
+      connectionString: getPgConnectionString(rawDatabaseUrl),
+      ssl: isLocalPg ? false : { rejectUnauthorized: false },
     })
   : null;
+let pgReady = false;
 
 async function initPgPersistence() {
   if (!pgPool) return;
   try {
     await pgPool.query('CREATE TABLE IF NOT EXISTS hvd_kv (id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())');
+    if (!process.env.SESSION_SECRET) {
+      const secRes = await pgPool.query('SELECT data FROM hvd_kv WHERE id = $1', ['session_secret']);
+      if (secRes.rows[0]?.data?.secret) {
+        SESSION_SECRET = String(secRes.rows[0].data.secret);
+        fs.writeFileSync(SECRET_FILE, SESSION_SECRET, 'utf8');
+      } else {
+        await pgPool.query(
+          'INSERT INTO hvd_kv (id, data, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()',
+          ['session_secret', { secret: SESSION_SECRET }]
+        );
+      }
+    }
     const res = await pgPool.query('SELECT data FROM hvd_kv WHERE id = $1', ['main']);
     if (res.rows[0]?.data) {
       fs.writeFileSync(DB_FILE, JSON.stringify(res.rows[0].data, null, 2), 'utf8');
       console.log('Hydrated db.json from PostgreSQL.');
     } else if (fs.existsSync(DB_FILE)) {
       const initial = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-      await pgPool.query('INSERT INTO hvd_kv (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', initial]);
+      await pgPool.query('INSERT INTO hvd_kv (id, data, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', initial]);
+      console.log('Seeded PostgreSQL hvd_kv from local db.json.');
+    } else {
+      const emptyDb = readDb();
+      await pgPool.query('INSERT INTO hvd_kv (id, data, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', emptyDb]);
+      console.log('Initialized empty PostgreSQL hvd_kv.');
     }
+    pgReady = true;
   } catch (err) {
     console.error('Postgres init warning:', err.message);
   }
@@ -168,7 +201,7 @@ app.use(express.json({ limit: '5mb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, mode: hasRealFirebase ? 'firebase' : 'self-hosted', db: pgPool ? 'postgres' : 'local-json' });
+  res.json({ ok: true, mode: hasRealFirebase ? 'firebase' : 'self-hosted', db: pgPool ? 'postgres' : 'local-json', pgReady });
 });
 
 // --- Self-Hosted Multi-Store Auth & Data APIs ---
