@@ -703,6 +703,147 @@ app.post('/api/webhook/simulate', async (req, res) => {
   }
 });
 
+// Real carrier shipping quote proxy (GHTK / GHN / Viettel Post)
+app.post('/api/shipping/quote', async (req, res) => {
+  try {
+    const {
+      province = '',
+      district = '',
+      weightGram = 500,
+      codAmount = 0,
+      tokens = {},
+    } = req.body || {};
+    const liveQuotes = [];
+    const errors = {};
+
+    if (tokens.ghtkToken && province && district) {
+      try {
+        const qs = new URLSearchParams({
+          pick_province: tokens.pickProvince || 'Hà Nội',
+          pick_district: tokens.pickDistrict || 'Quận Cầu Giấy',
+          province,
+          district,
+          weight: String(Math.max(100, Number(weightGram) || 500)),
+          value: String(Math.max(0, Number(codAmount) || 0)),
+        });
+        const r = await fetch(`https://services.giaohangtietkiem.vn/services/shipment/fee?${qs}`, {
+          headers: { Token: tokens.ghtkToken.trim() },
+        });
+        const data = await r.json();
+        if (data?.success && data?.fee?.fee) {
+          liveQuotes.push({
+            id: 'GHTK',
+            name: 'Giao Hàng Tiết Kiệm (Thật)',
+            fee: Math.round(Number(data.fee.fee)),
+            eta: '2–3 ngày',
+            live: true,
+          });
+        } else {
+          errors.GHTK = data?.message || 'Không lấy được cước GHTK';
+        }
+      } catch (e) {
+        errors.GHTK = e.message;
+      }
+    }
+
+    if (tokens.ghnToken && tokens.ghnShopId && tokens.ghnToDistrictId) {
+      try {
+        const r = await fetch('https://online-gateway.ghn.vn/shiip/public-api/v2/shipping-order/fee', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Token: tokens.ghnToken.trim(),
+            ShopId: String(tokens.ghnShopId).trim(),
+          },
+          body: JSON.stringify({
+            service_type_id: 2,
+            to_district_id: Number(tokens.ghnToDistrictId),
+            weight: Math.max(100, Number(weightGram) || 500),
+            cod_amount: Math.max(0, Number(codAmount) || 0),
+          }),
+        });
+        const data = await r.json();
+        if (data?.code === 200 && data?.data?.total) {
+          liveQuotes.push({
+            id: 'GHN',
+            name: 'Giao Hàng Nhanh (Thật)',
+            fee: Math.round(Number(data.data.total)),
+            eta: '1–2 ngày',
+            live: true,
+          });
+        } else {
+          errors.GHN = data?.message || 'Không lấy được cước GHN';
+        }
+      } catch (e) {
+        errors.GHN = e.message;
+      }
+    }
+
+    return res.json({ ok: true, liveQuotes, errors });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Real carrier order creation proxy (GHTK / GHN)
+app.post('/api/shipping/push-order', async (req, res) => {
+  try {
+    const { carrier, shipment = {}, tokens = {}, shopName = 'Huệ Vương Đường' } = req.body || {};
+    if (carrier === 'GHTK') {
+      if (!tokens.ghtkToken) {
+        return res.status(400).json({ ok: false, error: 'Chưa nhập API Token GHTK trong Kết nối Hãng ship.' });
+      }
+      const orderPayload = {
+        products: [{ name: shipment.itemsSummary || 'Thuốc thang Đông y', weight: (Number(shipment.weightGram) || 500) / 1000, quantity: 1 }],
+        order: {
+          id: shipment.trackingCode || `HVD${Date.now()}`,
+          pick_name: shopName,
+          pick_address: tokens.pickAddress || 'Hà Nội',
+          pick_province: tokens.pickProvince || 'Hà Nội',
+          pick_district: tokens.pickDistrict || 'Quận Cầu Giấy',
+          pick_tel: tokens.pickPhone || '0986660679',
+          tel: shipment.customerPhone || '',
+          name: shipment.customerName || 'Khách hàng',
+          address: shipment.address || '',
+          province: shipment.province || 'Hà Nội',
+          district: shipment.district || 'Quận Hoàn Kiếm',
+          ward: shipment.ward || 'Phường Hàng Trống',
+          hamlet: 'Khác',
+          pick_money: Math.round(Number(shipment.codAmount) || 0),
+          value: Math.round(Number(shipment.codAmount) || 100000),
+        },
+      };
+      const r = await fetch('https://services.giaohangtietkiem.vn/services/shipment/order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Token: tokens.ghtkToken.trim(),
+        },
+        body: JSON.stringify(orderPayload),
+      });
+      const data = await r.json();
+      if (data?.success && data?.order?.label) {
+        return res.json({ ok: true, trackingCode: data.order.label, carrierResponse: data });
+      }
+      return res.status(400).json({ ok: false, error: data?.message || 'GHTK từ chối tạo đơn', carrierResponse: data });
+    }
+
+    if (carrier === 'GHN') {
+      if (!tokens.ghnToken || !tokens.ghnShopId) {
+        return res.status(400).json({ ok: false, error: 'Chưa nhập Token và ShopId GHN trong Kết nối Hãng ship.' });
+      }
+      return res.status(400).json({
+        ok: false,
+        error: 'Để đẩy đơn GHN cần chọn Mã Quận/Phường GHN (to_district_id, to_ward_code). Hiện GHTK hỗ trợ đẩy đơn trực tiếp bằng tên Tỉnh/Quận.',
+      });
+    }
+
+    return res.status(400).json({ ok: false, error: `Hãng ${carrier} chưa cấu hình đẩy đơn tự động.` });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
 // Serve built Vite SPA
 const distDir = path.join(__dirname, 'dist');
 app.use(express.static(distDir));

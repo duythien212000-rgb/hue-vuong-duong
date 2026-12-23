@@ -2,9 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Link2,
   PackageCheck,
   Plus,
   Printer,
+  RefreshCw,
+  Send,
   Trash2,
   Truck,
   X,
@@ -33,15 +36,33 @@ export default function ShippingTab({
   expenses = [],
   onSaveShipment,
   onDeleteShipment,
+  onSaveSettings,
   onRequestConfirm,
 }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [previewBatchOpen, setPreviewBatchOpen] = useState(false);
+  const [carrierModalOpen, setCarrierModalOpen] = useState(false);
+  const [liveQuotes, setLiveQuotes] = useState([]);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteMsg, setQuoteMsg] = useState('');
+  const [pushingId, setPushingId] = useState('');
+  const carrierTokens = settings?.carrierTokens || {};
+  const [tokenForm, setTokenForm] = useState({
+    ghtkToken: carrierTokens.ghtkToken || '',
+    ghnToken: carrierTokens.ghnToken || '',
+    ghnShopId: carrierTokens.ghnShopId || '',
+    pickProvince: carrierTokens.pickProvince || 'Hà Nội',
+    pickDistrict: carrierTokens.pickDistrict || 'Quận Cầu Giấy',
+    pickAddress: carrierTokens.pickAddress || '',
+    pickPhone: carrierTokens.pickPhone || '',
+  });
   const [form, setForm] = useState({
     customerName: '',
     customerPhone: '',
     address: '',
+    province: 'Hà Nội',
+    district: 'Quận Hoàn Kiếm',
     itemsSummary: 'Thuốc thang Đông y',
     weightGram: 500,
     zone: 'inter',
@@ -52,10 +73,84 @@ export default function ShippingTab({
     status: 'pending',
   });
 
-  const quotes = useMemo(
-    () => estimateShippingQuotes(form.weightGram, form.zone),
-    [form.weightGram, form.zone]
-  );
+  const quotes = useMemo(() => {
+    const est = estimateShippingQuotes(form.weightGram, form.zone);
+    return est.map((q) => {
+      const live = liveQuotes.find((l) => l.id === q.id);
+      return live ? { ...q, ...live } : q;
+    }).sort((a, b) => a.fee - b.fee);
+  }, [form.weightGram, form.zone, liveQuotes]);
+
+  const hasAnyCarrier = Boolean(carrierTokens.ghtkToken || carrierTokens.ghnToken);
+
+  const handleFetchLiveQuotes = async () => {
+    setQuoteLoading(true);
+    setQuoteMsg('');
+    try {
+      const res = await fetch('/api/shipping/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          province: form.province,
+          district: form.district,
+          weightGram: Number(form.weightGram) || 500,
+          codAmount: parseMoney(form.codAmount),
+          tokens: carrierTokens,
+        }),
+      });
+      const data = await res.json();
+      if (Array.isArray(data.liveQuotes) && data.liveQuotes.length > 0) {
+        setLiveQuotes(data.liveQuotes);
+        setQuoteMsg(`Đã lấy giá thật từ ${data.liveQuotes.map((x) => x.id).join(', ')}!`);
+      } else {
+        const errs = Object.values(data.errors || {}).join('; ');
+        setQuoteMsg(errs || 'Chưa kết nối Token hãng ship hoặc thiếu Tỉnh/Quận.');
+      }
+    } catch {
+      setQuoteMsg('Không thể kết nối máy chủ lấy giá cước.');
+    } finally {
+      setQuoteLoading(false);
+    }
+  };
+
+  const handlePushToCarrier = async (shipment) => {
+    setPushingId(shipment.id);
+    try {
+      const res = await fetch('/api/shipping/push-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          carrier: shipment.carrier || 'GHTK',
+          shipment,
+          tokens: carrierTokens,
+          shopName: settings?.shopName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'Không đẩy được đơn sang hãng vận chuyển.');
+        return;
+      }
+      await onSaveShipment(shipment.id, {
+        trackingCode: data.trackingCode,
+        pushedToCarrier: true,
+        status: 'shipping',
+      });
+      alert(`Đã đẩy đơn thành công sang ${shipment.carrier}! Mã vận đơn thật: ${data.trackingCode}`);
+    } catch {
+      alert('Lỗi kết nối khi đẩy đơn sang hãng vận chuyển.');
+    } finally {
+      setPushingId('');
+    }
+  };
+
+  const handleSaveCarrierTokens = async (e) => {
+    e.preventDefault();
+    if (onSaveSettings) {
+      await onSaveSettings({ carrierTokens: tokenForm });
+    }
+    setCarrierModalOpen(false);
+  };
 
   const phoneRisk = useMemo(() => {
     const clean = form.customerPhone.replace(/\D/g, '');
@@ -97,6 +192,8 @@ export default function ShippingTab({
       customerName: form.customerName.trim(),
       customerPhone: form.customerPhone.trim(),
       address: form.address.trim(),
+      province: form.province.trim(),
+      district: form.district.trim(),
       itemsSummary: form.itemsSummary.trim() || 'Thuốc thang Đông y',
       weightGram: Number(form.weightGram) || 500,
       carrier: form.carrier,
@@ -120,6 +217,24 @@ export default function ShippingTab({
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setTokenForm({
+                ghtkToken: carrierTokens.ghtkToken || '',
+                ghnToken: carrierTokens.ghnToken || '',
+                ghnShopId: carrierTokens.ghnShopId || '',
+                pickProvince: carrierTokens.pickProvince || 'Hà Nội',
+                pickDistrict: carrierTokens.pickDistrict || 'Quận Cầu Giấy',
+                pickAddress: carrierTokens.pickAddress || '',
+                pickPhone: carrierTokens.pickPhone || '',
+              });
+              setCarrierModalOpen(true);
+            }}
+          >
+            <Link2 size={15} /> {hasAnyCarrier ? 'Đã liên kết Hãng ship' : 'Liên kết Hãng ship'}
+          </button>
           {selectedIds.length > 0 && (
             <button
               type="button"
@@ -221,6 +336,16 @@ export default function ShippingTab({
                   </div>
 
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {!s.pushedToCarrier && s.carrier === 'GHTK' && carrierTokens.ghtkToken && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={pushingId === s.id}
+                        onClick={() => handlePushToCarrier(s)}
+                      >
+                        <Send size={13} /> {pushingId === s.id ? 'Đang đẩy...' : 'Đẩy sang GHTK'}
+                      </button>
+                    )}
                     <select
                       className="form-select"
                       style={{ padding: '4px 8px', fontSize: 12.5, width: 'auto' }}
@@ -289,6 +414,16 @@ export default function ShippingTab({
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div className="form-group">
+                  <label className="form-label">Tỉnh / Thành nhận</label>
+                  <input className="form-input" placeholder="Hà Nội / TP.HCM" value={form.province} onChange={(e) => setForm({ ...form, province: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Quận / Huyện nhận</label>
+                  <input className="form-input" placeholder="Quận Hoàn Kiếm" value={form.district} onChange={(e) => setForm({ ...form, district: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
                   <label className="form-label">Khối lượng (gram)</label>
                   <input type="number" className="form-input tabular-nums" value={form.weightGram} onChange={(e) => setForm({ ...form, weightGram: e.target.value })} />
                 </div>
@@ -302,9 +437,25 @@ export default function ShippingTab({
               </div>
 
               <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: 'var(--bg-subtle)' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Truck size={14} color="var(--brand-primary)" /> So sánh giá cước ước tính (chọn hãng rẻ nhất):
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Truck size={14} color="var(--brand-primary)" /> So sánh giá cước ({liveQuotes.length ? 'Giá thật + Ước tính' : 'Ước tính'}):
+                  </span>
+                  {hasAnyCarrier && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ padding: '3px 8px', fontSize: 11.5 }}
+                      disabled={quoteLoading}
+                      onClick={handleFetchLiveQuotes}
+                    >
+                      <RefreshCw size={12} /> {quoteLoading ? 'Đang lấy...' : 'Lấy cước thật'}
+                    </button>
+                  )}
                 </div>
+                {quoteMsg && (
+                  <div style={{ fontSize: 11.5, color: 'var(--brand-primary)', marginBottom: 6 }}>{quoteMsg}</div>
+                )}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                   {quotes.map((q, idx) => (
                     <button
@@ -322,7 +473,7 @@ export default function ShippingTab({
                       }}
                     >
                       <div style={{ fontWeight: 700 }}>
-                        {q.id} {idx === 0 && <span style={{ color: 'var(--success)' }}>(Rẻ nhất)</span>}
+                        {q.id} {q.live && <span style={{ color: '#0369A1' }}>(Thật)</span>} {idx === 0 && <span style={{ color: 'var(--success)' }}>(Rẻ nhất)</span>}
                       </div>
                       <div className="tabular-nums">{formatVND(q.fee)} • {q.eta}</div>
                     </button>
@@ -400,6 +551,61 @@ export default function ShippingTab({
                 <Printer size={15} /> In tất cả ngay
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {carrierModalOpen && (
+        <div className="modal-backdrop" onClick={() => setCarrierModalOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Liên kết Tài khoản Hãng vận chuyển</h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setCarrierModalOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveCarrierTokens}>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 10 }}>
+                Dán API Token từ tài khoản shop của bạn để lấy cước thật và đẩy vận đơn trực tiếp sang GHTK / GHN.
+              </div>
+              <div className="form-group">
+                <label className="form-label">API Token GHTK (Giao Hàng Tiết Kiệm)</label>
+                <input className="form-input" placeholder="Dán Token từ khachhang.giaohangtietkiem.vn" value={tokenForm.ghtkToken} onChange={(e) => setTokenForm({ ...tokenForm, ghtkToken: e.target.value })} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">API Token GHN</label>
+                  <input className="form-input" placeholder="Token từ khachhang.ghn.vn" value={tokenForm.ghnToken} onChange={(e) => setTokenForm({ ...tokenForm, ghnToken: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Shop ID GHN</label>
+                  <input className="form-input" placeholder="VD: 123456" value={tokenForm.ghnShopId} onChange={(e) => setTokenForm({ ...tokenForm, ghnShopId: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Tỉnh lấy hàng</label>
+                  <input className="form-input" value={tokenForm.pickProvince} onChange={(e) => setTokenForm({ ...tokenForm, pickProvince: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Quận lấy hàng</label>
+                  <input className="form-input" value={tokenForm.pickDistrict} onChange={(e) => setTokenForm({ ...tokenForm, pickDistrict: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Địa chỉ lấy hàng</label>
+                  <input className="form-input" value={tokenForm.pickAddress} onChange={(e) => setTokenForm({ ...tokenForm, pickAddress: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">SĐT kho lấy hàng</label>
+                  <input className="form-input" value={tokenForm.pickPhone} onChange={(e) => setTokenForm({ ...tokenForm, pickPhone: e.target.value })} />
+                </div>
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Lưu liên kết Hãng vận chuyển
+              </button>
+            </form>
           </div>
         </div>
       )}

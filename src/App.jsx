@@ -2423,6 +2423,7 @@ export default function App() {
             expenses={expenses}
             onSaveShipment={handleSaveShipment}
             onDeleteShipment={handleDeleteShipment}
+            onSaveSettings={handleSaveSettings}
             onRequestConfirm={setConfirmDialog}
           />
         )}
