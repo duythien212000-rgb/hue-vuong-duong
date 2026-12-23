@@ -2360,8 +2360,8 @@ export default function App() {
               Bảng giá Phần mềm Nhà thuốc Đông y
             </div>
             <div>• <strong>Dùng thử Pro:</strong> Miễn phí 14 ngày đầu</div>
-            <div>• <strong>Gói Cơ Bản:</strong> 199.000đ/tháng (POS, Kho Lô/HSD, VietQR, CRM)</div>
-            <div>• <strong>Gói Pro:</strong> 399.000đ/tháng (Thêm Nhân sự, 4 Hãng ship, Chi nhánh, HĐĐT)</div>
+            <div>• <strong>Gói Cơ Bản:</strong> 99.000đ/tháng (POS, Kho Lô/HSD, VietQR, CRM)</div>
+            <div>• <strong>Gói Pro:</strong> 199.000đ/tháng (Thêm Nhân sự, 4 Hãng ship, Chi nhánh, HĐĐT)</div>
           </div>
         </div>
       </div>

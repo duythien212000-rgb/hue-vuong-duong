@@ -6,7 +6,7 @@ const FALLBACK_PLANS = [
   {
     id: 'basic',
     name: 'Gói Cơ Bản',
-    price: 199000,
+    price: 99000,
     days: 30,
     badge: 'Phù hợp 1 quầy',
     features: [
@@ -19,7 +19,7 @@ const FALLBACK_PLANS = [
   {
     id: 'pro',
     name: 'Gói Pro (Toàn năng)',
-    price: 399000,
+    price: 199000,
     days: 30,
     badge: 'Khuyên dùng',
     features: [
@@ -32,7 +32,7 @@ const FALLBACK_PLANS = [
   {
     id: 'pro_yearly',
     name: 'Gói Pro 1 Năm',
-    price: 3990000,
+    price: 1990000,
     days: 365,
     badge: 'Tiết kiệm 2 tháng',
     features: [

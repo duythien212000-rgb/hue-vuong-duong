@@ -112,7 +112,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
           <strong style={{ color: 'var(--brand-primary)' }}>Link Webhook Tự động Gia hạn khi khách chuyển khoản VietQR</strong>
         </div>
         <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 8 }}>
-          Gắn link này vào SePay / App Android nhận tiền của bạn: khi khách chuyển đúng nội dung <code>HVDG &lt;MÃ SHOP&gt;</code> (199k / 399k / 3.990k), hệ thống tự động gia hạn gói cho khách ngay lập tức!
+          Gắn link này vào SePay / App Android nhận tiền của bạn: khi khách chuyển đúng nội dung <code>HVDG &lt;MÃ SHOP&gt;</code> (99k / 199k / 1.990k), hệ thống tự động gia hạn gói cho khách ngay lập tức!
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
           <div style={{ background: '#fff', padding: 8, borderRadius: 6, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -184,7 +184,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
                       type="button"
                       className="btn btn-secondary btn-sm"
                       disabled={busyUid === st.uid}
-                      onClick={() => handleUpdateSub(st.uid, { plan: 'basic', status: 'active', addDays: 30, paidAmount: 199000 })}
+                      onClick={() => handleUpdateSub(st.uid, { plan: 'basic', status: 'active', addDays: 30, paidAmount: 99000 })}
                     >
                       +30đ Cơ bản
                     </button>
@@ -192,7 +192,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
                       type="button"
                       className="btn btn-primary btn-sm"
                       disabled={busyUid === st.uid}
-                      onClick={() => handleUpdateSub(st.uid, { plan: 'pro', status: 'active', addDays: 30, paidAmount: 399000 })}
+                      onClick={() => handleUpdateSub(st.uid, { plan: 'pro', status: 'active', addDays: 30, paidAmount: 199000 })}
                     >
                       +30đ Pro
                     </button>
@@ -200,7 +200,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
                       type="button"
                       className="btn btn-secondary btn-sm"
                       disabled={busyUid === st.uid}
-                      onClick={() => handleUpdateSub(st.uid, { plan: 'pro_yearly', status: 'active', addDays: 365, paidAmount: 3990000 })}
+                      onClick={() => handleUpdateSub(st.uid, { plan: 'pro_yearly', status: 'active', addDays: 365, paidAmount: 1990000 })}
                     >
                       +1 năm Pro
                     </button>

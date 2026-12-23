@@ -293,7 +293,7 @@ const SAAS_PLANS = [
   {
     id: 'basic',
     name: 'Gói Cơ Bản',
-    price: 199000,
+    price: 99000,
     days: 30,
     badge: 'Phù hợp 1 quầy',
     features: [
@@ -306,7 +306,7 @@ const SAAS_PLANS = [
   {
     id: 'pro',
     name: 'Gói Pro (Toàn năng)',
-    price: 399000,
+    price: 199000,
     days: 30,
     badge: 'Khuyên dùng',
     features: [
@@ -319,7 +319,7 @@ const SAAS_PLANS = [
   {
     id: 'pro_yearly',
     name: 'Gói Pro 1 Năm',
-    price: 3990000,
+    price: 1990000,
     days: 365,
     badge: 'Tiết kiệm 2 tháng',
     features: [
@@ -553,9 +553,9 @@ app.post('/api/webhook/saas-billing', (req, res) => {
       const amt = Number(tx.amount) || 0;
       let plan = 'basic';
       let days = 30;
-      if (amt >= 3500000) { plan = 'pro_yearly'; days = 365; }
-      else if (amt >= 350000) { plan = 'pro'; days = 30; }
-      else if (amt >= 180000) { plan = 'basic'; days = 30; }
+      if (amt >= 1800000) { plan = 'pro_yearly'; days = 365; }
+      else if (amt >= 180000) { plan = 'pro'; days = 30; }
+      else if (amt >= 90000) { plan = 'basic'; days = 30; }
       else continue;
 
       const existingShop = dbData.shops[targetUser.uid] || { ownerId: targetUser.uid };
@@ -757,9 +757,9 @@ app.post('/api/webhook/saas-billing', (req, res) => {
       const amt = Number(tx.amount) || 0;
       let plan = 'basic';
       let days = 30;
-      if (amt >= 3500000) { plan = 'pro_yearly'; days = 365; }
-      else if (amt >= 350000) { plan = 'pro'; days = 30; }
-      else if (amt >= 180000) { plan = 'basic'; days = 30; }
+      if (amt >= 1800000) { plan = 'pro_yearly'; days = 365; }
+      else if (amt >= 180000) { plan = 'pro'; days = 30; }
+      else if (amt >= 90000) { plan = 'basic'; days = 30; }
       else continue;
 
       const existingShop = dbData.shops[targetUser.uid] || { ownerId: targetUser.uid };
