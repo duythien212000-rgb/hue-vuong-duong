@@ -2412,7 +2412,7 @@ export default function App() {
             >
               <div>
                 <div style={{ color: '#92400E', fontWeight: 700 }}>
-                  Ca của <strong>{activeStaff.name}</strong> {hideCost ? '• Đã ẩn Giá vốn nhập & Cài đặt' : ''}
+                  Ca của <strong>{activeStaff.name}</strong>
                 </div>
                 <div style={{ color: '#78350F', fontSize: 12.5, marginTop: 2 }}>
                   Thành tích của bạn: <strong>{myOrders.length} đơn</strong> • <strong>{myCusts} khách hàng</strong> • Doanh thu: <strong>{formatVND(myRev)}</strong>
