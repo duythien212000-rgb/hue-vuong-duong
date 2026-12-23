@@ -3343,7 +3343,9 @@ export default function App() {
                 )}
 
                 <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.45 }}>
-                  Chọn 1 trong 2 cách để xác nhận chính chủ trước khi đổi tài khoản:
+                  {isFirebaseConfigured
+                    ? 'Chọn 1 trong 2 cách để xác nhận chính chủ trước khi đổi tài khoản:'
+                    : 'Xác nhận mật khẩu chính chủ trước khi đổi tài khoản:'}
                 </p>
 
                 <button
@@ -3363,22 +3365,8 @@ export default function App() {
                 </button>
 
                 <div id="recaptcha-switch" />
-                {!isFirebaseConfigured ? (
-                  <div
-                    style={{
-                      background: 'var(--bg-canvas)',
-                      border: '1px solid var(--border-hairline)',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '10px 12px',
-                      marginBottom: 12,
-                      fontSize: 12.5,
-                      color: 'var(--text-secondary)',
-                      lineHeight: 1.45,
-                    }}
-                  >
-                    <strong>Cách 2 (SMS điện thoại):</strong> Sẽ tự động kích hoạt khi gắn <code>firebase-applet-config.json</code> (Firebase Phone Auth). Trên bản chạy thử nội bộ, hãy dùng <strong>Cách 1</strong> ở trên.
-                  </div>
-                ) : switchAuthModal.smsSent ? (
+                {isFirebaseConfigured &&
+                  (switchAuthModal.smsSent ? (
                   <div style={{ marginBottom: 12 }}>
                     <div className="form-group" style={{ marginBottom: 8 }}>
                       <label className="form-label">Nhập mã SMS 6 số đã gửi về {user?.phoneNumber || settings?.ownerPhone} *</label>
@@ -3415,7 +3403,7 @@ export default function App() {
                       ? 'Đang gửi SMS OTP...'
                       : `Cách 2: Xác thực SMS điện thoại (${user?.phoneNumber || settings?.ownerPhone || 'Chưa có SĐT'})`}
                   </button>
-                )}
+                ))}
 
                 <div style={{ display: 'flex', gap: 10 }}>
                   <button
