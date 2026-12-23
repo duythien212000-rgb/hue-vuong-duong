@@ -111,14 +111,6 @@ export default function OverviewTab({
             {settings.slogan}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-primary btn-sm" onClick={onOpenQuickTransfer}>
-            <ArrowDownLeft size={16} /> Cộng tiền chuyển khoản
-          </button>
-          <button className="btn btn-secondary btn-sm" onClick={onOpenQuickExpense}>
-            <ArrowUpRight size={16} /> Ghi chi vật tư
-          </button>
-        </div>
       </div>
 
       <div className="chip-row" style={{ marginBottom: 16, alignItems: 'center' }}>
