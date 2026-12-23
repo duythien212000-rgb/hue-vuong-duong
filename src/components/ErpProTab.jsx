@@ -559,11 +559,12 @@ export default function ErpProTab({
               )}
             </div>
 
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
-                  Bảng công &amp; So sánh Năng lực Nhân viên
-                </h3>
+            {!activeStaff && (
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                  <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
+                    Bảng công &amp; So sánh Năng lực Nhân viên
+                  </h3>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5 }}>
                     <span>Tháng</span>
@@ -624,7 +625,8 @@ export default function ErpProTab({
                   ))}
                 </div>
               )}
-            </div>
+              </div>
+            )}
           </div>
 
           <div className="card" style={{ height: 'fit-content' }}>
@@ -828,73 +830,6 @@ export default function ErpProTab({
                       </div>
                     );
                   })}
-                </div>
-              )}
-            </div>
-
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
-                  Bảng công &amp; So sánh Năng lực Nhân viên
-                </h3>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5 }}>
-                    <span>Tháng</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={12}
-                      className="form-input tabular-nums"
-                      style={{ width: 54, padding: '4px 6px', fontSize: 12.5, textAlign: 'center' }}
-                      value={Number(attMonth.split('-')[1] || 12)}
-                      onChange={(e) => {
-                        const m = Math.min(12, Math.max(1, Number(e.target.value) || 1));
-                        const y = attMonth.split('-')[0] || String(new Date().getFullYear());
-                        setAttMonth(`${y}-${String(m).padStart(2, '0')}`);
-                      }}
-                    />
-                    <span>/ Năm</span>
-                    <input
-                      type="number"
-                      min={2020}
-                      max={2099}
-                      className="form-input tabular-nums"
-                      style={{ width: 72, padding: '4px 6px', fontSize: 12.5, textAlign: 'center' }}
-                      value={Number(attMonth.split('-')[0] || new Date().getFullYear())}
-                      onChange={(e) => {
-                        const y = Math.min(2099, Math.max(2020, Number(e.target.value) || new Date().getFullYear()));
-                        const m = attMonth.split('-')[1] || '12';
-                        setAttMonth(`${y}-${m}`);
-                      }}
-                    />
-                  </div>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
-                    Xuất Excel
-                  </button>
-                </div>
-              </div>
-              {monthlyAttendance.summary.length === 0 ? (
-                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chưa có dữ liệu chấm công trong tháng {attMonth}.</div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {monthlyAttendance.summary.map((row, idx) => (
-                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
-                      <div>
-                        <strong>#{idx + 1} {row.name}</strong>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                          {row.shifts} ca ({row.hours.toFixed(1)}h) • {row.orders} đơn • {row.customerCount} khách hàng
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'right' }}>
-                        <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(row.revenue)}</strong>
-                        {row.orders > 0 && (
-                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                            TB: {formatVND(Math.round(row.revenue / row.orders))}/đơn
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
                 </div>
               )}
             </div>
