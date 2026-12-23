@@ -40,6 +40,7 @@ export default function ErpProTab({
   branches = [],
   auditLogs = [],
   transfers = [],
+  customers = [],
   onSaveStaff,
   onDeleteStaff,
   onSaveDebt,
@@ -53,6 +54,7 @@ export default function ErpProTab({
   onCopy,
 }) {
   const [subTab, setSubTab] = useState('staff');
+  const [remindedIds, setRemindedIds] = useState({});
 
   // Staff form
   const [staffForm, setStaffForm] = useState({ name: '', role: 'pharmacist', commissionPct: '5', pin: '1234' });
@@ -93,6 +95,10 @@ export default function ErpProTab({
       if (!name || name === 'Khách chuyển khoản' || name === 'Khách lẻ') continue;
       const key = (t.customerPhone || name).toLowerCase();
       if (map.has(key)) continue;
+      const matchedCust = !t.customerPhone
+        ? customers.find((c) => (c.name || '').trim().toLowerCase() === name.toLowerCase())
+        : null;
+      const phone = t.customerPhone || matchedCust?.phone || '';
       const courseDays = Number(t.courseDays) || 7;
       const boughtAt = new Date(t.createdAt || Date.now());
       const dueAt = new Date(boughtAt.getTime() + courseDays * 86400000);
@@ -100,7 +106,7 @@ export default function ErpProTab({
       map.set(key, {
         id: t.id,
         name,
-        phone: t.customerPhone || '',
+        phone,
         serviceName: t.serviceName || 'Thuốc thang Đông y',
         courseDays,
         daysLeft,
@@ -281,15 +287,27 @@ export default function ErpProTab({
                 <Users size={18} color="var(--brand-primary)" /> Thêm Nhân viên &amp; Phân quyền
               </h3>
               <form onSubmit={handleCreateStaff} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-                <input className="form-input" placeholder="Tên nhân viên *" required value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} />
-                <select className="form-select" value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}>
-                  {ROLE_OPTIONS.map((r) => (
-                    <option key={r.id} value={r.id}>{r.label}</option>
-                  ))}
-                </select>
-                <input type="number" className="form-input" placeholder="% Hoa hồng" value={staffForm.commissionPct} onChange={(e) => setStaffForm({ ...staffForm, commissionPct: e.target.value })} />
-                <input className="form-input" placeholder="Mã PIN ca (4 số)" maxLength={6} value={staffForm.pin} onChange={(e) => setStaffForm({ ...staffForm, pin: e.target.value })} />
-                <button type="submit" className="btn btn-primary btn-sm">
+                <div>
+                  <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Tên nhân viên *</label>
+                  <input className="form-input" placeholder="VD: Dược sĩ An" required value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Vai trò / Quyền</label>
+                  <select className="form-select" value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}>
+                    {ROLE_OPTIONS.map((r) => (
+                      <option key={r.id} value={r.id}>{r.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>% Hoa hồng</label>
+                  <input type="number" className="form-input" placeholder="VD: 5" value={staffForm.commissionPct} onChange={(e) => setStaffForm({ ...staffForm, commissionPct: e.target.value })} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Mã PIN vào ca (4 số)</label>
+                  <input className="form-input" placeholder="VD: 1234" maxLength={6} value={staffForm.pin} onChange={(e) => setStaffForm({ ...staffForm, pin: e.target.value })} />
+                </div>
+                <button type="submit" className="btn btn-primary btn-sm" style={{ gridColumn: '1 / -1' }}>
                   <Plus size={15} /> Thêm nhân viên
                 </button>
               </form>
@@ -385,15 +403,33 @@ export default function ErpProTab({
                           {r.daysLeft <= 0 ? 'Đã đến ngày tái mua' : `Còn ${r.daysLeft} ngày`}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button type="button" className="btn btn-secondary btn-sm" onClick={() => onCopy(msg, 'Đã sao chép lời nhắn nhắc khách')}>
                           <Copy size={14} /> Copy tin nhắn
                         </button>
                         {r.phone && (
-                          <a href={`https://zalo.me/${r.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
-                            Mở Zalo
-                          </a>
+                          <>
+                            <a href={`https://zalo.me/${r.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm" style={{ textDecoration: 'none' }}>
+                              Nhắn Zalo
+                            </a>
+                            <a href={`sms:${r.phone.replace(/\D/g, '')}?body=${encodeURIComponent(msg)}`} className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
+                              Gửi SMS
+                            </a>
+                            <a href={`tel:${r.phone.replace(/\D/g, '')}`} className="btn btn-secondary btn-sm" style={{ textDecoration: 'none' }}>
+                              Gọi điện
+                            </a>
+                          </>
                         )}
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${remindedIds[r.id] ? 'btn-primary' : 'btn-ghost'}`}
+                          onClick={() => {
+                            setRemindedIds((prev) => ({ ...prev, [r.id]: !prev[r.id] }));
+                            onAddAuditLog?.(`Đã nhắc tái mua khách ${r.name}`);
+                          }}
+                        >
+                          <CheckCircle2 size={14} /> {remindedIds[r.id] ? 'Đã nhắc' : 'Đánh dấu đã nhắc'}
+                        </button>
                       </div>
                     </div>
                   );

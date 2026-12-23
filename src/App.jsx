@@ -2485,6 +2485,7 @@ export default function App() {
             branches={branches}
             auditLogs={auditLogs}
             transfers={transfers}
+            customers={customers}
             onSaveStaff={(id, d) => saveLocalCol('staff', setStaff, id, d, id ? 'Đã cập nhật nhân viên' : 'Đã thêm nhân viên')}
             onDeleteStaff={(id) => deleteLocalCol('staff', setStaff, id, 'Đã xóa nhân viên')}
             onSaveDebt={(id, d) => saveLocalCol('debts', setDebts, id, d, 'Đã cập nhật công nợ')}
