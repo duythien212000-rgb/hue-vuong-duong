@@ -530,25 +530,37 @@ export default function ErpProTab({
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
                   Bảng chấm công &amp; Xét lương tháng
                 </h3>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <select
-                    className="form-select"
-                    style={{ width: 'auto', padding: '4px 10px', fontSize: 12.5 }}
-                    value={attMonth}
-                    onChange={(e) => setAttMonth(e.target.value)}
-                  >
-                    {Array.from({ length: 12 }).map((_, idx) => {
-                      const d = new Date();
-                      d.setMonth(d.getMonth() - idx);
-                      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-                      const label = `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`;
-                      return (
-                        <option key={val} value={val}>
-                          {label}
-                        </option>
-                      );
-                    })}
-                  </select>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5 }}>
+                    <span>Tháng</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      className="form-input tabular-nums"
+                      style={{ width: 54, padding: '4px 6px', fontSize: 12.5, textAlign: 'center' }}
+                      value={Number(attMonth.split('-')[1] || 12)}
+                      onChange={(e) => {
+                        const m = Math.min(12, Math.max(1, Number(e.target.value) || 1));
+                        const y = attMonth.split('-')[0] || String(new Date().getFullYear());
+                        setAttMonth(`${y}-${String(m).padStart(2, '0')}`);
+                      }}
+                    />
+                    <span>/ Năm</span>
+                    <input
+                      type="number"
+                      min={2020}
+                      max={2099}
+                      className="form-input tabular-nums"
+                      style={{ width: 72, padding: '4px 6px', fontSize: 12.5, textAlign: 'center' }}
+                      value={Number(attMonth.split('-')[0] || new Date().getFullYear())}
+                      onChange={(e) => {
+                        const y = Math.min(2099, Math.max(2020, Number(e.target.value) || new Date().getFullYear()));
+                        const m = attMonth.split('-')[1] || '12';
+                        setAttMonth(`${y}-${m}`);
+                      }}
+                    />
+                  </div>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
                     Xuất Excel
                   </button>
@@ -781,25 +793,37 @@ export default function ErpProTab({
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
                   Bảng chấm công &amp; Xét lương tháng
                 </h3>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <select
-                    className="form-select"
-                    style={{ width: 'auto', padding: '4px 10px', fontSize: 12.5 }}
-                    value={attMonth}
-                    onChange={(e) => setAttMonth(e.target.value)}
-                  >
-                    {Array.from({ length: 12 }).map((_, idx) => {
-                      const d = new Date();
-                      d.setMonth(d.getMonth() - idx);
-                      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-                      const label = `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`;
-                      return (
-                        <option key={val} value={val}>
-                          {label}
-                        </option>
-                      );
-                    })}
-                  </select>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5 }}>
+                    <span>Tháng</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      className="form-input tabular-nums"
+                      style={{ width: 54, padding: '4px 6px', fontSize: 12.5, textAlign: 'center' }}
+                      value={Number(attMonth.split('-')[1] || 12)}
+                      onChange={(e) => {
+                        const m = Math.min(12, Math.max(1, Number(e.target.value) || 1));
+                        const y = attMonth.split('-')[0] || String(new Date().getFullYear());
+                        setAttMonth(`${y}-${String(m).padStart(2, '0')}`);
+                      }}
+                    />
+                    <span>/ Năm</span>
+                    <input
+                      type="number"
+                      min={2020}
+                      max={2099}
+                      className="form-input tabular-nums"
+                      style={{ width: 72, padding: '4px 6px', fontSize: 12.5, textAlign: 'center' }}
+                      value={Number(attMonth.split('-')[0] || new Date().getFullYear())}
+                      onChange={(e) => {
+                        const y = Math.min(2099, Math.max(2020, Number(e.target.value) || new Date().getFullYear()));
+                        const m = attMonth.split('-')[1] || '12';
+                        setAttMonth(`${y}-${m}`);
+                      }}
+                    />
+                  </div>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
                     Xuất Excel
                   </button>
