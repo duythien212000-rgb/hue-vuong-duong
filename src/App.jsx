@@ -94,13 +94,13 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
   { id: 'pos', label: 'Kê đơn & Bán', icon: Sparkles },
   { id: 'bank', label: 'Tiền vào TK', icon: Building2 },
-  { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText },
   { id: 'supplies', label: 'Kho & Giá nhập', icon: Package },
   { id: 'customers', label: 'Khách hàng', icon: Users },
   { id: 'shipping', label: 'Giao hàng COD', icon: Truck },
   { id: 'erp', label: 'Quản trị Pro', icon: Briefcase },
-  { id: 'settings', label: 'Cài đặt', icon: Settings },
   { id: 'theme', label: 'Giao diện', icon: Palette },
+  { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText },
+  { id: 'settings', label: 'Cài đặt', icon: Settings },
 ];
 
 function generateWebhookToken() {
@@ -288,10 +288,14 @@ export default function App() {
     }
   };
 
-  const visibleNavItems = [
-    ...(hideCost ? NAV_ITEMS.filter((item) => item.id !== 'settings') : NAV_ITEMS),
-    ...(isSuperAdmin && !activeStaff ? [{ id: 'superadmin', label: 'Siêu quản trị', icon: Crown }] : []),
-  ];
+  const baseNav = hideCost ? NAV_ITEMS.filter((item) => item.id !== 'settings') : NAV_ITEMS;
+  const visibleNavItems = isSuperAdmin && !activeStaff
+    ? [
+        ...baseNav.slice(0, -1),
+        { id: 'superadmin', label: 'Siêu quản trị', icon: Crown },
+        baseNav[baseNav.length - 1],
+      ]
+    : baseNav;
 
   // Modals
   const [transferModal, setTransferModal] = useState(null); // null | 'new' | transferObj
