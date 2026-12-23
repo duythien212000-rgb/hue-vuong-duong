@@ -33,7 +33,9 @@ const ROLE_OPTIONS = [
 export default function ErpProTab({
   settings,
   activeStaff,
+  hideCost = false,
   onSelectActiveStaff,
+  onRequestOwnerUnlock,
   staff = [],
   debts = [],
   promos = [],
@@ -260,8 +262,8 @@ export default function ErpProTab({
             <UserCheck size={13} /> Ca hiện tại: {activeStaff ? `${activeStaff.name} (${(roleOptions.find((r) => r.id === activeStaff.role)?.label || '').split(' ')[0]})` : 'Chủ nhà thuốc (Toàn quyền)'}
           </span>
           {activeStaff && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSelectActiveStaff(null)}>
-              Về quyền Chủ
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onRequestOwnerUnlock?.()}>
+              <Shield size={14} /> Về quyền Chủ (Cần MK)
             </button>
           )}
         </div>
@@ -288,19 +290,20 @@ export default function ErpProTab({
       {subTab === 'staff' && (
         <div className="two-col-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Users size={18} color="var(--brand-primary)" /> Thêm Nhân viên &amp; Phân quyền
-                </h3>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setEditingRoles((v) => !v)}
-                >
-                  <Shield size={14} /> {editingRoles ? 'Đóng chỉnh sửa quyền' : 'Thêm / Sửa quyền'}
-                </button>
-              </div>
+            {!hideCost && (
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Users size={18} color="var(--brand-primary)" /> Thêm Nhân viên &amp; Phân quyền
+                  </h3>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setEditingRoles((v) => !v)}
+                  >
+                    <Shield size={14} /> {editingRoles ? 'Đóng chỉnh sửa quyền' : 'Thêm / Sửa quyền'}
+                  </button>
+                </div>
 
               {editingRoles && (
                 <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: 'var(--bg-subtle)', border: '1px solid var(--border-hairline)' }}>
@@ -394,7 +397,8 @@ export default function ErpProTab({
                   <Plus size={15} /> Thêm nhân viên
                 </button>
               </form>
-            </div>
+              </div>
+            )}
 
             <div className="card">
               <h3 style={{ margin: '0 0 10px', fontSize: 15.5, fontWeight: 700 }}>

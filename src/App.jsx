@@ -203,7 +203,27 @@ export default function App() {
   const [promos, setPromos] = useState([]);
   const [branches, setBranches] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
-  const [activeStaff, setActiveStaff] = useState(null);
+  const [activeStaff, setActiveStaffState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hvd_active_staff');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const setActiveStaff = (st) => {
+    setActiveStaffState(st);
+    try {
+      if (st) localStorage.setItem('hvd_active_staff', JSON.stringify(st));
+      else localStorage.removeItem('hvd_active_staff');
+    } catch {
+      // ignore
+    }
+  };
+  const [ownerUnlockModal, setOwnerUnlockModal] = useState(false);
+  const [ownerUnlockPass, setOwnerUnlockPass] = useState('');
+  const [ownerUnlockErr, setOwnerUnlockErr] = useState('');
+  const [ownerUnlockLoading, setOwnerUnlockLoading] = useState(false);
   const activeRoleMeta = Array.isArray(settings?.customRoles)
     ? settings.customRoles.find((r) => r.id === activeStaff?.role)
     : null;
@@ -215,6 +235,53 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState('overview');
   const [toast, setToast] = useState(null);
+
+  const handleVerifyOwnerUnlock = async (e) => {
+    e.preventDefault();
+    setOwnerUnlockErr('');
+    if (!ownerUnlockPass.trim()) {
+      setOwnerUnlockErr('Vui lòng nhập mật khẩu Chủ nhà thuốc hoặc Mã PIN bảo mật.');
+      return;
+    }
+    setOwnerUnlockLoading(true);
+    try {
+      let ok = false;
+      if (settings.securityPinHash) {
+        ok = await verifySecurityPin(user?.uid, ownerUnlockPass.trim(), settings.securityPinHash);
+      }
+      if (!ok && user?.uid && user.uid !== 'demo-local' && !isFirebaseConfigured) {
+        try {
+          await localApi('/api/local/verify-password', 'POST', { password: ownerUnlockPass });
+          ok = true;
+        } catch {
+          ok = false;
+        }
+      }
+      if (!ok && user?.uid === 'demo-local' && ownerUnlockPass.trim() === '123456') {
+        ok = true;
+      }
+      if (!ok) {
+        setOwnerUnlockErr(
+          user?.uid === 'demo-local'
+            ? 'Sai mật khẩu (ở Bản xem trước nhập 123456).'
+            : 'Mật khẩu tài khoản Chủ hoặc Mã PIN bảo mật chưa đúng.'
+        );
+        return;
+      }
+      const prevName = activeStaff?.name || 'Nhân viên';
+      setActiveStaff(null);
+      setOwnerUnlockModal(false);
+      setOwnerUnlockPass('');
+      showToast('Đã xác thực — Quay về quyền Chủ nhà thuốc!');
+      await handleAddAuditLog(`Xác thực mật khẩu về quyền Chủ (từ ca ${prevName})`);
+    } finally {
+      setOwnerUnlockLoading(false);
+    }
+  };
+
+  const visibleNavItems = hideCost
+    ? NAV_ITEMS.filter((item) => item.id !== 'settings')
+    : NAV_ITEMS;
 
   // Modals
   const [transferModal, setTransferModal] = useState(null); // null | 'new' | transferObj
@@ -2260,7 +2327,7 @@ export default function App() {
         </div>
 
         <nav className="nav-list">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -2314,6 +2381,37 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
+        {activeStaff && (
+          <div
+            className="card"
+            style={{
+              marginBottom: 14,
+              background: '#FEF3C7',
+              borderColor: '#F59E0B',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+              fontSize: 13,
+            }}
+          >
+            <span style={{ color: '#92400E', fontWeight: 600 }}>
+              Đang ở ca làm việc: <strong>{activeStaff.name}</strong> {hideCost ? '• Đã ẩn Giá vốn nhập & Cài đặt bảo mật' : ''}
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setOwnerUnlockPass('');
+                setOwnerUnlockErr('');
+                setOwnerUnlockModal(true);
+              }}
+            >
+              <ShieldCheck size={14} /> Về quyền Chủ (Cần mật khẩu)
+            </button>
+          </div>
+        )}
         {user?.uid === 'demo-local' && (
           <div
             className="card"
@@ -2483,7 +2581,13 @@ export default function App() {
           <ErpProTab
             settings={settings}
             activeStaff={activeStaff}
+            hideCost={hideCost}
             onSelectActiveStaff={setActiveStaff}
+            onRequestOwnerUnlock={() => {
+              setOwnerUnlockPass('');
+              setOwnerUnlockErr('');
+              setOwnerUnlockModal(true);
+            }}
             staff={staff}
             debts={debts}
             promos={promos}
@@ -2532,7 +2636,7 @@ export default function App() {
 
       {/* Mobile Bottom Nav */}
       <nav className="mobile-bottom-nav">
-        {NAV_ITEMS.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
           return (
@@ -3209,6 +3313,47 @@ export default function App() {
                 {confirmDialog.confirmLabel || 'Xác nhận'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {ownerUnlockModal && (
+        <div className="modal-backdrop" onClick={() => setOwnerUnlockModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 380 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <ShieldCheck size={18} color="var(--brand-primary)" /> Xác thực về quyền Chủ
+              </h3>
+              <button className="btn btn-ghost btn-sm" onClick={() => setOwnerUnlockModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 12px' }}>
+              Nhập <strong>Mật khẩu tài khoản Chủ</strong> (hoặc Mã PIN bảo mật 6 số) để thoát ca nhân viên và mở lại toàn quyền.
+              {user?.uid === 'demo-local' && ' (Bản xem trước nhập: 123456)'}
+            </p>
+            <form onSubmit={handleVerifyOwnerUnlock}>
+              <input
+                type="password"
+                className="form-input"
+                placeholder="Nhập mật khẩu Chủ / Mã PIN"
+                value={ownerUnlockPass}
+                onChange={(e) => setOwnerUnlockPass(e.target.value)}
+                autoFocus
+                style={{ marginBottom: 10 }}
+              />
+              {ownerUnlockErr && (
+                <div style={{ fontSize: 12.5, color: 'var(--danger)', marginBottom: 10 }}>{ownerUnlockErr}</div>
+              )}
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setOwnerUnlockModal(false)}>
+                  Hủy
+                </button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={ownerUnlockLoading}>
+                  {ownerUnlockLoading ? 'Đang kiểm tra...' : 'Mở quyền Chủ'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
