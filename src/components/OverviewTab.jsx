@@ -27,6 +27,7 @@ export default function OverviewTab({
   onOpenQuickExpense,
   onOpenShopQR,
   onCopy,
+  hideCost = false,
 }) {
   const [period, setPeriod] = useState('today');
   const [customDate, setCustomDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -80,6 +81,26 @@ export default function OverviewTab({
 
   const bankInfo = VIETQR_BANKS.find((b) => b.id === settings.bankId);
   const recentTransfers = transfers.slice(0, 4);
+
+  const topAnalytics = useMemo(() => {
+    const byService = new Map();
+    const bySlot = { 'Sáng (6–12h)': 0, 'Chiều (12–18h)': 0, 'Tối (18–24h)': 0 };
+    for (const t of transfers) {
+      const name = (t.serviceName || 'Thuốc thang Đông y').trim();
+      const prev = byService.get(name) || { name, count: 0, amount: 0 };
+      prev.count += 1;
+      prev.amount += Number(t.amount) || 0;
+      byService.set(name, prev);
+      const hr = new Date(t.createdAt || Date.now()).getHours();
+      if (hr < 12) bySlot['Sáng (6–12h)'] += 1;
+      else if (hr < 18) bySlot['Chiều (12–18h)'] += 1;
+      else bySlot['Tối (18–24h)'] += 1;
+    }
+    return {
+      topServices: Array.from(byService.values()).sort((a, b) => b.amount - a.amount).slice(0, 4),
+      slots: Object.entries(bySlot),
+    };
+  }, [transfers]);
 
   return (
     <div>
@@ -601,6 +622,29 @@ export default function OverviewTab({
                 );
               })}
             </div>
+          </div>
+
+          <div className="card">
+            <h3 style={{ margin: '0 0 10px', fontSize: 15.5, fontWeight: 700 }}>
+              Top bán chạy &amp; Khung giờ đông khách
+            </h3>
+            {topAnalytics.topServices.length === 0 ? (
+              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chưa có dữ liệu đơn hàng để phân tích.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {topAnalytics.topServices.map((s, idx) => (
+                  <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, paddingBottom: 4, borderBottom: '1px dashed var(--border-hairline)' }}>
+                    <span><strong>#{idx + 1}</strong> {s.name} ({s.count} đơn)</span>
+                    <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(s.amount)}</strong>
+                  </div>
+                ))}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                  {topAnalytics.slots.map(([slot, cnt]) => (
+                    <span key={slot} className="badge badge-neutral">{slot}: {cnt} đơn</span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

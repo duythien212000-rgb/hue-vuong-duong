@@ -14,6 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  Briefcase,
   Building2,
   Camera,
   CheckCircle2,
@@ -80,6 +81,7 @@ import BankLedgerTab from './components/BankLedgerTab';
 import BankSyncTab from './components/BankSyncTab';
 import CustomersTab from './components/CustomersTab';
 import ShippingTab from './components/ShippingTab';
+import ErpProTab from './components/ErpProTab';
 import SuppliesTab from './components/SuppliesTab';
 import SettingsTab from './components/SettingsTab';
 import ThemeTab from './components/ThemeTab';
@@ -92,6 +94,7 @@ const NAV_ITEMS = [
   { id: 'supplies', label: 'Kho & Giá nhập', icon: Package },
   { id: 'customers', label: 'Khách hàng', icon: Users },
   { id: 'shipping', label: 'Giao hàng COD', icon: Truck },
+  { id: 'erp', label: 'Quản trị Pro', icon: Briefcase },
   { id: 'settings', label: 'Cài đặt', icon: Settings },
   { id: 'theme', label: 'Giao diện', icon: Palette },
 ];
@@ -195,6 +198,13 @@ export default function App() {
   );
   const [customers, setCustomers] = useState([]);
   const [shipments, setShipments] = useState([]);
+  const [staff, setStaff] = useState([]);
+  const [debts, setDebts] = useState([]);
+  const [promos, setPromos] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [activeStaff, setActiveStaff] = useState(null);
+  const hideCost = Boolean(activeStaff && (activeStaff.role === 'pharmacist' || activeStaff.role === 'cashier'));
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [offlineCount, setOfflineCount] = useState(0);
 
@@ -274,6 +284,11 @@ export default function App() {
       if (Array.isArray(state.expenses)) setExpenses(state.expenses);
       if (Array.isArray(state.customers)) setCustomers(state.customers);
       if (Array.isArray(state.shipments)) setShipments(state.shipments);
+      if (Array.isArray(state.staff)) setStaff(state.staff);
+      if (Array.isArray(state.debts)) setDebts(state.debts);
+      if (Array.isArray(state.promos)) setPromos(state.promos);
+      if (Array.isArray(state.branches)) setBranches(state.branches);
+      if (Array.isArray(state.auditLogs)) setAuditLogs(state.auditLogs);
     } catch (err) {
       console.error('Load local shop state error:', err);
     }
@@ -735,6 +750,35 @@ export default function App() {
       setShipments((prev) => prev.filter((s) => s.id !== id));
       showToast('Đã xóa vận đơn');
     }
+  };
+
+  const saveLocalCol = async (col, setter, id, data, label) => {
+    const u = await ensureSignedIn();
+    if (!u || isFirebaseConfigured) return;
+    if (u.uid === 'demo-local') {
+      if (!id) setter((prev) => [{ id: `demo-${col}-${Date.now()}`, ...data, createdAt: new Date().toISOString() }, ...prev]);
+      else setter((prev) => prev.map((x) => (x.id === id ? { ...x, ...data } : x)));
+    } else if (!id) {
+      const res = await localApi(`/api/local/${col}`, 'POST', data);
+      setter((prev) => [res.item, ...prev]);
+    } else {
+      const res = await localApi(`/api/local/${col}/${id}`, 'PUT', data);
+      setter((prev) => prev.map((x) => (x.id === id ? res.item : x)));
+    }
+    if (label) showToast(label);
+  };
+
+  const deleteLocalCol = async (col, setter, id, label) => {
+    const u = await ensureSignedIn();
+    if (!u || isFirebaseConfigured) return;
+    if (u.uid !== 'demo-local') await localApi(`/api/local/${col}/${id}`, 'DELETE');
+    setter((prev) => prev.filter((x) => x.id !== id));
+    if (label) showToast(label);
+  };
+
+  const handleAddAuditLog = async (action) => {
+    const actor = activeStaff ? activeStaff.name : (user?.displayName || 'Chủ nhà thuốc');
+    await saveLocalCol('auditLogs', setAuditLogs, null, { action, actor, createdAt: new Date().toISOString() });
   };
 
   const openNewTransfer = () => {
@@ -2353,6 +2397,7 @@ export default function App() {
             onOpenQuickExpense={openNewExpense}
             onOpenShopQR={() => setShowShopQR(true)}
             onCopy={handleCopy}
+            hideCost={hideCost}
           />
         )}
         {activeTab === 'pos' && (
@@ -2403,6 +2448,8 @@ export default function App() {
             onSaveSupplyItem={handleSaveSupplyItem}
             onDeleteSupplyItem={handleDeleteSupplyItem}
             onRequestConfirm={setConfirmDialog}
+            hideCost={hideCost}
+            onAddAuditLog={handleAddAuditLog}
           />
         )}
         {activeTab === 'customers' && (
@@ -2425,6 +2472,30 @@ export default function App() {
             onDeleteShipment={handleDeleteShipment}
             onSaveSettings={handleSaveSettings}
             onRequestConfirm={setConfirmDialog}
+          />
+        )}
+        {activeTab === 'erp' && (
+          <ErpProTab
+            settings={settings}
+            activeStaff={activeStaff}
+            onSelectActiveStaff={setActiveStaff}
+            staff={staff}
+            debts={debts}
+            promos={promos}
+            branches={branches}
+            auditLogs={auditLogs}
+            transfers={transfers}
+            onSaveStaff={(id, d) => saveLocalCol('staff', setStaff, id, d, id ? 'Đã cập nhật nhân viên' : 'Đã thêm nhân viên')}
+            onDeleteStaff={(id) => deleteLocalCol('staff', setStaff, id, 'Đã xóa nhân viên')}
+            onSaveDebt={(id, d) => saveLocalCol('debts', setDebts, id, d, 'Đã cập nhật công nợ')}
+            onDeleteDebt={(id) => deleteLocalCol('debts', setDebts, id, 'Đã xóa công nợ')}
+            onSavePromo={(id, d) => saveLocalCol('promos', setPromos, id, d, 'Đã lưu khuyến mãi')}
+            onDeletePromo={(id) => deleteLocalCol('promos', setPromos, id, 'Đã xóa khuyến mãi')}
+            onSaveBranch={(id, d) => saveLocalCol('branches', setBranches, id, d, 'Đã lưu chi nhánh')}
+            onDeleteBranch={(id) => deleteLocalCol('branches', setBranches, id, 'Đã xóa chi nhánh')}
+            onSaveSettings={handleSaveSettings}
+            onAddAuditLog={handleAddAuditLog}
+            onCopy={handleCopy}
           />
         )}
         {activeTab === 'settings' && (

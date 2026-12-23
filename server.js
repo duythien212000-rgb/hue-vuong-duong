@@ -60,12 +60,17 @@ function readDb() {
         expenses: Array.isArray(raw.expenses) ? raw.expenses : [],
         customers: Array.isArray(raw.customers) ? raw.customers : [],
         shipments: Array.isArray(raw.shipments) ? raw.shipments : [],
+        staff: Array.isArray(raw.staff) ? raw.staff : [],
+        debts: Array.isArray(raw.debts) ? raw.debts : [],
+        promos: Array.isArray(raw.promos) ? raw.promos : [],
+        branches: Array.isArray(raw.branches) ? raw.branches : [],
+        auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
       };
     }
   } catch (err) {
     console.error('Error reading db.json:', err);
   }
-  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [] };
+  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [] };
 }
 
 function writeDb(dbData) {
@@ -225,6 +230,11 @@ app.get('/api/local/state', requireLocalAuth, (req, res) => {
     expenses: dbData.expenses.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
     customers: dbData.customers.filter((x) => x.ownerId === uid).sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')),
     shipments: dbData.shipments.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+    staff: dbData.staff.filter((x) => x.ownerId === uid),
+    debts: dbData.debts.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
+    promos: dbData.promos.filter((x) => x.ownerId === uid),
+    branches: dbData.branches.filter((x) => x.ownerId === uid),
+    auditLogs: dbData.auditLogs.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 100),
   });
 });
 
@@ -261,7 +271,7 @@ app.put('/api/local/settings', requireLocalAuth, (req, res) => {
   return res.json({ ok: true, settings: dbData.shops[uid] });
 });
 
-for (const col of ['services', 'supplies', 'transfers', 'expenses', 'customers', 'shipments']) {
+for (const col of ['services', 'supplies', 'transfers', 'expenses', 'customers', 'shipments', 'staff', 'debts', 'promos', 'branches', 'auditLogs']) {
   app.post(`/api/local/${col}`, requireLocalAuth, (req, res) => {
     const uid = req.localUser.uid;
     const dbData = readDb();

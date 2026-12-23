@@ -31,10 +31,13 @@ export default function SuppliesTab({
   onSaveSupplyItem,
   onDeleteSupplyItem,
   onRequestConfirm,
+  hideCost = false,
+  onAddAuditLog,
 }) {
   const [subTab, setSubTab] = useState('expenses');
   const [catFilter, setCatFilter] = useState('Tất cả');
   const [stockFilter, setStockFilter] = useState('all');
+  const [auditCounts, setAuditCounts] = useState({});
   const [editingSupply, setEditingSupply] = useState(null);
   const [supForm, setSupForm] = useState({
     name: '',
@@ -173,11 +176,84 @@ export default function SuppliesTab({
           className={`chip ${subTab === 'inventory' ? 'active' : ''}`}
           onClick={() => setSubTab('inventory')}
         >
-          Kho dược liệu &amp; Giá nhập ({supplies.length})
+          Kho dược liệu ({supplies.length})
+        </button>
+        <button
+          className={`chip ${subTab === 'audit' ? 'active' : ''}`}
+          onClick={() => setSubTab('audit')}
+        >
+          Kiểm kho &amp; Hao hụt
         </button>
       </div>
 
-      {subTab === 'expenses' ? (
+      {subTab === 'audit' ? (
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Kiểm kho thực tế &amp; Cân bằng hao hụt</h3>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                Nhập số lượng đếm thực tế ở hũ/tủ thuốc để tính chênh lệch và cân bằng lại sổ kho
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={async () => {
+                let changed = 0;
+                for (const sup of supplies) {
+                  const raw = auditCounts[sup.id];
+                  if (raw === undefined || raw === '') continue;
+                  const actual = Number(raw);
+                  if (!Number.isFinite(actual) || actual < 0 || actual === Number(sup.stock)) continue;
+                  await onUpdateSupplyStock(sup.id, actual);
+                  changed++;
+                }
+                if (changed > 0) {
+                  await onAddAuditLog?.(`Kiểm kho & cân bằng ${changed} vị thuốc`);
+                  setAuditCounts({});
+                  alert(`Đã cân bằng tồn kho cho ${changed} vị thuốc!`);
+                } else {
+                  alert('Chưa có vị thuốc nào thay đổi số lượng thực tế.');
+                }
+              }}
+            >
+              Cân bằng kho theo thực tế
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {supplies.map((sup) => {
+              const raw = auditCounts[sup.id];
+              const actual = raw !== undefined && raw !== '' ? Number(raw) : null;
+              const diff = actual !== null && Number.isFinite(actual) ? actual - (Number(sup.stock) || 0) : 0;
+              return (
+                <div key={sup.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-hairline)' }}>
+                  <div>
+                    <strong>{sup.name}</strong>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                      Trên sổ: <strong className="tabular-nums">{formatDots(sup.stock)} {sup.unit}</strong>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input
+                      type="number"
+                      className="form-input tabular-nums"
+                      style={{ width: 110, padding: '6px 8px' }}
+                      placeholder="Thực tế..."
+                      value={raw ?? ''}
+                      onChange={(e) => setAuditCounts((prev) => ({ ...prev, [sup.id]: e.target.value }))}
+                    />
+                    {actual !== null && diff !== 0 && (
+                      <span className={`badge ${diff < 0 ? 'badge-danger' : 'badge-success'}`}>
+                        {diff > 0 ? `+${formatDots(diff)}` : formatDots(diff)} {sup.unit}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : subTab === 'expenses' ? (
         <div className="two-col-grid">
           <div>
             <div className="chip-row" style={{ marginBottom: 12 }}>
@@ -313,12 +389,18 @@ export default function SuppliesTab({
       ) : (
         <div>
           <div className="card" style={{ marginBottom: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Tổng giá trị tồn kho (theo Giá nhập)</div>
-              <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 2 }}>
-                {formatVND(totalInventoryImportValue)}
+            {!hideCost ? (
+              <div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Tổng giá trị tồn kho (theo Giá nhập)</div>
+                <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 2 }}>
+                  {formatVND(totalInventoryImportValue)}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>
+                Chế độ nhân viên: Đã ẩn giá vốn nhập kho
+              </div>
+            )}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {[
                 { id: 'all', label: `Tất cả (${supplies.length})` },
@@ -398,10 +480,12 @@ export default function SuppliesTab({
                         </div>
                       )}
                       <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        <span>
-                          Giá nhập: <strong className="tabular-nums" style={{ color: 'var(--danger)' }}>{importKg > 0 ? `${formatVND(importKg)}/kg` : 'Chưa nhập'}</strong>
-                          {importKg > 0 && <span style={{ color: 'var(--text-muted)' }}> ({formatDots(Math.round(importKg / 1000))}₫/g)</span>}
-                        </span>
+                        {!hideCost && (
+                          <span>
+                            Giá nhập: <strong className="tabular-nums" style={{ color: 'var(--danger)' }}>{importKg > 0 ? `${formatVND(importKg)}/kg` : 'Chưa nhập'}</strong>
+                            {importKg > 0 && <span style={{ color: 'var(--text-muted)' }}> ({formatDots(Math.round(importKg / 1000))}₫/g)</span>}
+                          </span>
+                        )}
                         {sellKg > 0 && (
                           <span>
                             Giá bán: <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(sellKg)}/kg</strong>
