@@ -204,7 +204,12 @@ export default function App() {
   const [branches, setBranches] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [activeStaff, setActiveStaff] = useState(null);
-  const hideCost = Boolean(activeStaff && (activeStaff.role === 'pharmacist' || activeStaff.role === 'cashier'));
+  const activeRoleMeta = Array.isArray(settings?.customRoles)
+    ? settings.customRoles.find((r) => r.id === activeStaff?.role)
+    : null;
+  const hideCost = Boolean(
+    activeStaff && (activeRoleMeta ? activeRoleMeta.hideCost : (activeStaff.role === 'pharmacist' || activeStaff.role === 'cashier'))
+  );
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [offlineCount, setOfflineCount] = useState(0);
 

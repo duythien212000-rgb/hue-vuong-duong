@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   Copy,
-  Edit3,
   FileText,
   History,
   Plus,
@@ -58,10 +57,16 @@ export default function ErpProTab({
   const [remindedIds, setRemindedIds] = useState({});
 
   // Staff form
-  const [editingStaffId, setEditingStaffId] = useState(null);
   const [staffForm, setStaffForm] = useState({ name: '', role: 'pharmacist', pin: '1234' });
   const [pinPrompt, setPinPrompt] = useState(null);
   const [pinInput, setPinInput] = useState('');
+  const roleOptions = useMemo(
+    () => (Array.isArray(settings?.customRoles) && settings.customRoles.length ? settings.customRoles : ROLE_OPTIONS),
+    [settings?.customRoles]
+  );
+  const [newRoleLabel, setNewRoleLabel] = useState('');
+  const [newRoleHideCost, setNewRoleHideCost] = useState(true);
+  const [editingRoles, setEditingRoles] = useState(false);
 
   // Promo form
   const [promoForm, setPromoForm] = useState({ code: '', title: '', type: 'percent', value: '10' });
@@ -132,15 +137,16 @@ export default function ErpProTab({
   const handleCreateStaff = async (e) => {
     e.preventDefault();
     if (!staffForm.name.trim()) return;
-    await onSaveStaff(editingStaffId, {
+    await onSaveStaff(null, {
       name: staffForm.name.trim(),
       role: staffForm.role,
       pin: staffForm.pin.trim() || '1234',
-      ...(editingStaffId ? {} : { checkedIn: false, checkInsCount: 0, lastCheckIn: '' }),
+      checkedIn: false,
+      checkInsCount: 0,
+      lastCheckIn: '',
     });
-    await onAddAuditLog?.(`${editingStaffId ? 'Cập nhật' : 'Thêm'} nhân viên ${staffForm.name.trim()} (${staffForm.role})`);
-    setEditingStaffId(null);
-    setStaffForm({ name: '', role: 'pharmacist', pin: '1234' });
+    await onAddAuditLog?.(`Thêm nhân viên ${staffForm.name.trim()} (${staffForm.role})`);
+    setStaffForm({ name: '', role: roleOptions[1]?.id || 'pharmacist', pin: '1234' });
   };
 
   const handleToggleCheckIn = async (st) => {
@@ -251,7 +257,7 @@ export default function ErpProTab({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="badge badge-info">
-            <UserCheck size={13} /> Ca hiện tại: {activeStaff ? `${activeStaff.name} (${ROLE_OPTIONS.find((r) => r.id === activeStaff.role)?.label.split(' ')[0]})` : 'Chủ nhà thuốc (Toàn quyền)'}
+            <UserCheck size={13} /> Ca hiện tại: {activeStaff ? `${activeStaff.name} (${(roleOptions.find((r) => r.id === activeStaff.role)?.label || '').split(' ')[0]})` : 'Chủ nhà thuốc (Toàn quyền)'}
           </span>
           {activeStaff && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => onSelectActiveStaff(null)}>
@@ -283,9 +289,90 @@ export default function ErpProTab({
         <div className="two-col-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="card">
-              <h3 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Users size={18} color="var(--brand-primary)" /> {editingStaffId ? 'Chỉnh sửa Nhân viên & Phân quyền' : 'Thêm Nhân viên & Phân quyền'}
-              </h3>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Users size={18} color="var(--brand-primary)" /> Thêm Nhân viên &amp; Phân quyền
+                </h3>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setEditingRoles((v) => !v)}
+                >
+                  <Shield size={14} /> {editingRoles ? 'Đóng chỉnh sửa quyền' : 'Thêm / Sửa quyền'}
+                </button>
+              </div>
+
+              {editingRoles && (
+                <div style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: 'var(--bg-subtle)', border: '1px solid var(--border-hairline)' }}>
+                  <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Danh sách quyền hiện có (Bấm để sửa tên hoặc bật/tắt Ẩn giá vốn):</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+                    {roleOptions.map((r) => (
+                      <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <input
+                          className="form-input"
+                          style={{ flex: 1, minWidth: 160, padding: '5px 8px', fontSize: 12.5 }}
+                          value={r.label}
+                          onChange={(e) => {
+                            const next = roleOptions.map((x) => (x.id === r.id ? { ...x, label: e.target.value } : x));
+                            onSaveSettings({ customRoles: next });
+                          }}
+                        />
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(r.hideCost)}
+                            disabled={r.id === 'owner'}
+                            onChange={(e) => {
+                              const next = roleOptions.map((x) => (x.id === r.id ? { ...x, hideCost: e.target.checked } : x));
+                              onSaveSettings({ customRoles: next });
+                            }}
+                          />
+                          Ẩn giá vốn
+                        </label>
+                        {r.id !== 'owner' && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            style={{ color: 'var(--danger)', padding: '2px 6px' }}
+                            onClick={() => {
+                              const next = roleOptions.filter((x) => x.id !== r.id);
+                              onSaveSettings({ customRoles: next });
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      className="form-input"
+                      style={{ flex: 1, minWidth: 150, padding: '5px 8px', fontSize: 12.5 }}
+                      placeholder="Tên quyền mới (VD: Kế toán / CTV)"
+                      value={newRoleLabel}
+                      onChange={(e) => setNewRoleLabel(e.target.value)}
+                    />
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={newRoleHideCost} onChange={(e) => setNewRoleHideCost(e.target.checked)} />
+                      Ẩn giá vốn
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => {
+                        if (!newRoleLabel.trim()) return;
+                        const next = [...roleOptions, { id: `role_${Date.now()}`, label: newRoleLabel.trim(), hideCost: newRoleHideCost }];
+                        onSaveSettings({ customRoles: next });
+                        setNewRoleLabel('');
+                      }}
+                    >
+                      <Plus size={14} /> Thêm quyền
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <form onSubmit={handleCreateStaff} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                 <div>
                   <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Tên nhân viên *</label>
@@ -294,7 +381,7 @@ export default function ErpProTab({
                 <div>
                   <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Vai trò / Quyền</label>
                   <select className="form-select" value={staffForm.role} onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}>
-                    {ROLE_OPTIONS.map((r) => (
+                    {roleOptions.map((r) => (
                       <option key={r.id} value={r.id}>{r.label}</option>
                     ))}
                   </select>
@@ -303,23 +390,9 @@ export default function ErpProTab({
                   <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Mã PIN vào ca (4 số)</label>
                   <input className="form-input" placeholder="VD: 1234" maxLength={6} value={staffForm.pin} onChange={(e) => setStaffForm({ ...staffForm, pin: e.target.value })} />
                 </div>
-                <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8 }}>
-                  <button type="submit" className="btn btn-primary btn-sm" style={{ flex: 1 }}>
-                    <Plus size={15} /> {editingStaffId ? 'Lưu chỉnh sửa' : 'Thêm nhân viên'}
-                  </button>
-                  {editingStaffId && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={() => {
-                        setEditingStaffId(null);
-                        setStaffForm({ name: '', role: 'pharmacist', pin: '1234' });
-                      }}
-                    >
-                      Hủy sửa
-                    </button>
-                  )}
-                </div>
+                <button type="submit" className="btn btn-primary btn-sm" style={{ gridColumn: '1 / -1' }}>
+                  <Plus size={15} /> Thêm nhân viên
+                </button>
               </form>
             </div>
 
@@ -334,11 +407,22 @@ export default function ErpProTab({
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {staff.map((st) => {
-                    const roleMeta = ROLE_OPTIONS.find((r) => r.id === st.role) || ROLE_OPTIONS[2];
                     return (
                       <div key={st.id} style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                         <div>
-                          <div style={{ fontWeight: 700 }}>{st.name} <span className="badge badge-neutral">{roleMeta.label}</span></div>
+                          <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span>{st.name}</span>
+                            <select
+                              className="form-select"
+                              style={{ padding: '2px 8px', fontSize: 12, width: 'auto' }}
+                              value={st.role}
+                              onChange={(e) => onSaveStaff(st.id, { role: e.target.value })}
+                            >
+                              {roleOptions.map((r) => (
+                                <option key={r.id} value={r.id}>{r.label}</option>
+                              ))}
+                            </select>
+                          </div>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
                             Chấm công: <strong>{st.checkInsCount || 0} ca</strong>
                             {st.lastCheckIn && ` • Gần nhất: ${formatDateTime(st.lastCheckIn)}`}
@@ -350,16 +434,6 @@ export default function ErpProTab({
                           </button>
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSwitchRole(st)}>
                             <Shield size={14} /> Vào ca này
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => {
-                              setEditingStaffId(st.id);
-                              setStaffForm({ name: st.name || '', role: st.role || 'pharmacist', pin: st.pin || '1234' });
-                            }}
-                          >
-                            <Edit3 size={14} /> Sửa
                           </button>
                           <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => onDeleteStaff(st.id)}>
                             <Trash2 size={14} />
