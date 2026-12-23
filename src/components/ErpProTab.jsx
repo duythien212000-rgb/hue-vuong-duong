@@ -529,13 +529,23 @@ export default function ErpProTab({
                             {st.lastCheckIn && ` • Gần nhất: ${formatDateTime(st.lastCheckIn)}`}
                           </div>
                         </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button type="button" className={`btn btn-sm ${st.checkedIn ? 'btn-primary' : 'btn-secondary'}`} onClick={() => requestCheckIn(st)}>
-                            <Clock size={14} /> {st.checkedIn ? 'Đang trong ca (Ra ca)' : 'Chấm công Vào ca'}
-                          </button>
-                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSwitchRole(st)}>
-                            <Shield size={14} /> Vào ca này
-                          </button>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          {activeStaff?.id === st.id ? (
+                            <button type="button" className={`btn btn-sm ${st.checkedIn ? 'btn-primary' : 'btn-secondary'}`} onClick={() => handleToggleCheckIn(st)}>
+                              <Clock size={14} /> {st.checkedIn ? 'Đang trong ca (Ra ca)' : 'Chấm công Vào ca'}
+                            </button>
+                          ) : (
+                            st.checkedIn && (
+                              <span className="badge badge-success" style={{ padding: '6px 10px' }}>
+                                <Clock size={13} /> Đang trong ca
+                              </span>
+                            )
+                          )}
+                          {activeStaff?.id !== st.id && (
+                            <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSwitchRole(st)}>
+                              <Shield size={14} /> Vào ca này
+                            </button>
+                          )}
                           {!activeStaff && (
                             <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => onDeleteStaff(st.id)}>
                               <Trash2 size={14} />
