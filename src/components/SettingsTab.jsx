@@ -230,7 +230,7 @@ export default function SettingsTab({
                 Tài khoản đang đăng nhập
               </h3>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--brand-primary)' }}>
-                {user.displayName || 'Chủ Nhà thuốc Huệ Vương Đường'}
+                {user.displayName || 'Chủ cửa hàng'}
               </div>
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 12 }}>
                 {user.email}

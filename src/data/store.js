@@ -175,11 +175,11 @@ export const EXPENSE_CATEGORIES = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  shopName: 'Nhà thuốc Đông y Huệ Vương Đường',
-  slogan: 'Tinh hoa Y học Cổ truyền',
-  bankId: 'VCB',
-  accountNumber: '9866606791',
-  accountName: 'NGUYEN DUY THIEN',
+  shopName: 'Quản lý bán hàng thông minh',
+  slogan: 'Giải pháp bán hàng, kho vận & tài chính toàn diện',
+  bankId: '',
+  accountNumber: '',
+  accountName: '',
 };
 
 export const DEFAULT_SERVICES = [
@@ -551,8 +551,8 @@ export function printReceiptWindow({ shopName, slogan, customerName, customerPho
   td,th{border-bottom:1px dashed #ccc;padding:4px 0;font-size:11.5px}.total{font-size:15px;font-weight:bold;text-align:right;margin-top:6px}
   .qr{text-align:center;margin-top:8px}.qr img{width:140px;height:140px}@media print{button{display:none}}</style></head>
   <body>
-    <h2>${shopName || 'Nhà thuốc Đông y Huệ Vương Đường'}</h2>
-    <p style="font-size:11px;color:#555">${slogan || 'Tinh hoa Y học Cổ truyền'}</p>
+    <h2>${shopName || 'Quản lý bán hàng thông minh'}</h2>
+    <p style="font-size:11px;color:#555">${slogan || 'Giải pháp bán hàng, kho vận & tài chính toàn diện'}</p>
     <hr/>
     <p style="text-align:left"><strong>Khách:</strong> ${customerName || 'Khách lẻ'} ${customerPhone ? `(${customerPhone})` : ''}</p>
     <p style="text-align:left"><strong>Ngày:</strong> ${new Date().toLocaleString('vi-VN')}</p>
@@ -568,7 +568,7 @@ export function printReceiptWindow({ shopName, slogan, customerName, customerPho
   return true;
 }
 
-export function printBatchShippingLabels(shipments = [], shopName = 'Nhà thuốc Đông y Huệ Vương Đường') {
+export function printBatchShippingLabels(shipments = [], shopName = 'Quản lý bán hàng thông minh') {
   if (!shipments.length) return false;
   const win = window.open('', '_blank', 'width=860,height=760');
   if (!win) return false;

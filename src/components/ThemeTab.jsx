@@ -161,7 +161,7 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
                 className="form-input"
                 value={brandForm.shopName}
                 onChange={(e) => setBrandForm((p) => ({ ...p, shopName: e.target.value }))}
-                placeholder="VD: Nhà thuốc Đông y Huệ Vương Đường"
+                placeholder="VD: Cửa hàng Minh Tâm"
               />
             </div>
 
@@ -171,7 +171,7 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
                 className="form-input"
                 value={brandForm.slogan}
                 onChange={(e) => setBrandForm((p) => ({ ...p, slogan: e.target.value }))}
-                placeholder="VD: Tinh hoa Y học Cổ truyền"
+                placeholder="VD: Giải pháp bán hàng, kho vận & tài chính toàn diện"
               />
             </div>
 
@@ -189,10 +189,10 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
                 <img src={previewLogo} alt="" style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'cover' }} />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--brand-primary)' }}>
-                    {brandForm.shopName || 'Huệ Vương Đường'}
+                    {brandForm.shopName || 'Quản lý bán hàng thông minh'}
                   </div>
                   <div style={{ fontSize: 11.5, fontStyle: 'italic', color: 'var(--brand-accent)' }}>
-                    {brandForm.slogan || 'Tinh hoa Y học Cổ truyền'}
+                    {brandForm.slogan || 'Giải pháp bán hàng, kho vận & tài chính toàn diện'}
                   </div>
                 </div>
               </div>

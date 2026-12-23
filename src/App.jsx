@@ -348,18 +348,22 @@ export default function App() {
     if (!u || u.uid === 'demo-local') return;
     try {
       let state = await localApi('/api/local/state', 'GET');
-      if (!state.settings || state.services.length === 0 || state.supplies.length === 0) {
+      if (!state.settings) {
         await localApi('/api/local/seed-defaults', 'POST', {
           settings: {
             ...DEFAULT_SETTINGS,
+            shopName: u.displayName || DEFAULT_SETTINGS.shopName,
+            bankId: '',
+            accountNumber: '',
+            accountName: '',
             ownerEmail: u.email || '',
             ownerPhone: u.phoneNumber || '',
             webhookToken: generateWebhookToken(),
             primaryDeviceId: deviceId,
             authorizedDevices: [{ id: deviceId, name: getDeviceLabel(), lastActiveAt: new Date().toISOString() }],
           },
-          services: state.services.length === 0 ? DEFAULT_SERVICES : [],
-          supplies: state.supplies.length === 0 ? DEFAULT_SUPPLIES : [],
+          services: [],
+          supplies: [],
         });
         state = await localApi('/api/local/state', 'GET');
       }
@@ -766,7 +770,7 @@ export default function App() {
 
   const ensureSignedIn = async () => {
     if (!isFirebaseConfigured) {
-      return user || { uid: 'demo-local', displayName: 'Huệ Vương Đường (Xem thử)' };
+      return user || { uid: 'demo-local', displayName: 'Quản lý bán hàng thông minh (Xem thử)' };
     }
     if (auth.currentUser) return auth.currentUser;
     try {
@@ -1966,9 +1970,9 @@ export default function App() {
   if (!authReady) {
     return (
       <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 20 }}>
-        <img src={logoImg} alt="Huệ Vương Đường" style={{ width: 64, height: 64, borderRadius: 18, boxShadow: 'var(--shadow-sm)' }} />
+        <img src={logoImg} alt="Quản lý bán hàng thông minh" style={{ width: 64, height: 64, borderRadius: 18, boxShadow: 'var(--shadow-sm)' }} />
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--brand-primary)' }}>
-          Huệ Vương Đường
+          Quản lý bán hàng thông minh
         </div>
         <div style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>Đang kiểm tra bảo mật...</div>
       </div>
@@ -1990,7 +1994,7 @@ export default function App() {
         <div className="card" style={{ width: '100%', maxWidth: 420, padding: '28px 24px', textAlign: 'center', boxShadow: 'var(--shadow-md)' }}>
           <img
             src={logoImg}
-            alt="Huệ Vương Đường"
+            alt="Quản lý bán hàng thông minh"
             style={{ width: 72, height: 72, borderRadius: 20, objectFit: 'cover', boxShadow: 'var(--shadow-sm)', marginBottom: 14 }}
           />
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 700, color: 'var(--brand-primary)', margin: '0 0 4px' }}>
@@ -2357,7 +2361,7 @@ export default function App() {
             }}
           >
             <div style={{ fontWeight: 700, color: 'var(--brand-primary)', marginBottom: 4 }}>
-              Bảng giá Phần mềm Nhà thuốc Đông y
+              Bảng giá Phần mềm Quản lý bán hàng thông minh
             </div>
             <div>• <strong>Dùng thử Pro:</strong> Miễn phí 14 ngày đầu</div>
             <div>• <strong>Gói Cơ Bản:</strong> 99.000đ/tháng (POS, Kho Lô/HSD, VietQR, CRM)</div>
@@ -3089,7 +3093,7 @@ export default function App() {
             </div>
             <div style={{ background: 'var(--bg-canvas)', padding: 14, borderRadius: 'var(--radius-md)', marginBottom: 16 }}>
               <div style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--brand-primary)' }}>
-                {user.displayName || 'Chủ Nhà thuốc Huệ Vương Đường'}
+                {user.displayName || 'Chủ cửa hàng'}
               </div>
               <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 2 }}>
                 {user.email}
