@@ -9,3 +9,5 @@
 *.bat
 firebase-applet-config.json
 .env
+
+/.tmp
