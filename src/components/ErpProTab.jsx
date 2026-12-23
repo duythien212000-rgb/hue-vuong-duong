@@ -215,14 +215,23 @@ export default function ErpProTab({
     URL.revokeObjectURL(url);
   };
 
+  const requestCheckIn = (st) => {
+    if (!activeStaff || activeStaff.id === st.id) {
+      handleToggleCheckIn(st);
+      return;
+    }
+    setPinPrompt({ target: st, mode: 'checkin' });
+    setPinInput('');
+  };
+
   const handleSwitchRole = (targetStaff) => {
     if (!targetStaff) {
-      setPinPrompt({ target: null });
+      setPinPrompt({ target: null, mode: 'switch' });
       setPinInput('');
       return;
     }
     if (targetStaff.pin) {
-      setPinPrompt({ target: targetStaff });
+      setPinPrompt({ target: targetStaff, mode: 'switch' });
       setPinInput('');
     } else {
       onSelectActiveStaff(targetStaff);
@@ -234,11 +243,15 @@ export default function ErpProTab({
     if (!pinPrompt) return;
     const expected = pinPrompt.target ? pinPrompt.target.pin : (settings?.ownerSwitchPin || '0000');
     if (pinPrompt.target && pinInput !== expected) {
-      alert('Mã PIN ca nhân viên chưa đúng!');
+      alert('Mã PIN nhân viên chưa đúng!');
       return;
     }
-    onSelectActiveStaff(pinPrompt.target || null);
-    onAddAuditLog?.(`Chuyển ca làm việc sang: ${pinPrompt.target ? pinPrompt.target.name : 'Chủ nhà thuốc'}`);
+    if (pinPrompt.mode === 'checkin' && pinPrompt.target) {
+      handleToggleCheckIn(pinPrompt.target);
+    } else {
+      onSelectActiveStaff(pinPrompt.target || null);
+      onAddAuditLog?.(`Chuyển ca làm việc sang: ${pinPrompt.target ? pinPrompt.target.name : 'Chủ nhà thuốc'}`);
+    }
     setPinPrompt(null);
     setPinInput('');
   };
@@ -470,16 +483,22 @@ export default function ErpProTab({
                         <div>
                           <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                             <span>{st.name}</span>
-                            <select
-                              className="form-select"
-                              style={{ padding: '2px 8px', fontSize: 12, width: 'auto' }}
-                              value={st.role}
-                              onChange={(e) => onSaveStaff(st.id, { role: e.target.value })}
-                            >
-                              {roleOptions.map((r) => (
-                                <option key={r.id} value={r.id}>{r.label}</option>
-                              ))}
-                            </select>
+                            {!activeStaff ? (
+                              <select
+                                className="form-select"
+                                style={{ padding: '2px 8px', fontSize: 12, width: 'auto' }}
+                                value={st.role}
+                                onChange={(e) => onSaveStaff(st.id, { role: e.target.value })}
+                              >
+                                {roleOptions.map((r) => (
+                                  <option key={r.id} value={r.id}>{r.label}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="badge badge-neutral">
+                                {roleOptions.find((r) => r.id === st.role)?.label || st.role}
+                              </span>
+                            )}
                           </div>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
                             Chấm công: <strong>{st.checkInsCount || 0} ca</strong>
@@ -487,15 +506,17 @@ export default function ErpProTab({
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button type="button" className={`btn btn-sm ${st.checkedIn ? 'btn-primary' : 'btn-secondary'}`} onClick={() => handleToggleCheckIn(st)}>
+                          <button type="button" className={`btn btn-sm ${st.checkedIn ? 'btn-primary' : 'btn-secondary'}`} onClick={() => requestCheckIn(st)}>
                             <Clock size={14} /> {st.checkedIn ? 'Đang trong ca (Ra ca)' : 'Chấm công Vào ca'}
                           </button>
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSwitchRole(st)}>
                             <Shield size={14} /> Vào ca này
                           </button>
-                          <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => onDeleteStaff(st.id)}>
-                            <Trash2 size={14} />
-                          </button>
+                          {!activeStaff && (
+                            <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => onDeleteStaff(st.id)}>
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -910,9 +931,11 @@ export default function ErpProTab({
       {pinPrompt && (
         <div className="modal-backdrop" onClick={() => setPinPrompt(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 360 }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>Nhập mã PIN chuyển ca</h3>
+            <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>
+              {pinPrompt.mode === 'checkin' ? 'Nhập mã PIN để chấm công hộ' : 'Nhập mã PIN chuyển ca'}
+            </h3>
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 10px' }}>
-              Vào ca: <strong>{pinPrompt.target?.name}</strong>
+              {pinPrompt.mode === 'checkin' ? 'Xác nhận chấm công cho:' : 'Vào ca:'} <strong>{pinPrompt.target?.name}</strong>
             </p>
             <form onSubmit={confirmSwitchRole}>
               <input
