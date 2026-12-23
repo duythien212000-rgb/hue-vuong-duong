@@ -67,12 +67,13 @@ function readDb() {
         branches: Array.isArray(raw.branches) ? raw.branches : [],
         auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
         attendance: Array.isArray(raw.attendance) ? raw.attendance : [],
+        saasPayments: Array.isArray(raw.saasPayments) ? raw.saasPayments : [],
       };
     }
   } catch (err) {
     console.error('Error reading db.json:', err);
   }
-  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [], attendance: [] };
+  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [], attendance: [], saasPayments: [] };
 }
 
 const pgPool = process.env.DATABASE_URL
@@ -249,12 +250,113 @@ app.post('/api/local/verify-password', requireLocalAuth, (req, res) => {
   return res.json({ ok: true });
 });
 
+const ADMIN_EMAILS = new Set(
+  ['duythien212000@gmail.com', ...(process.env.SUPER_ADMIN_EMAIL || '').split(',')]
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+);
+
+const SAAS_PLANS = [
+  {
+    id: 'basic',
+    name: 'Gói Cơ Bản',
+    price: 199000,
+    days: 30,
+    badge: 'Phù hợp 1 quầy',
+    features: [
+      'Kê đơn & bán theo trọng lượng khô (31+ vị thuốc)',
+      'VietQR động từng đơn + Đọc tin CK (iPhone & Android)',
+      'Quản lý Kho theo lô/HSD + Bán hàng Offline + In K80',
+      'Khách hàng CRM, Cảnh báo bom hàng & Đối soát COD',
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'Gói Pro (Toàn năng)',
+    price: 399000,
+    days: 30,
+    badge: 'Khuyên dùng',
+    features: [
+      'Toàn bộ tính năng Gói Cơ Bản',
+      'Nhân sự, Phân quyền ẩn giá vốn & Bảng công xét lương',
+      'Đẩy đơn thật 4 hãng (GHTK, GHN, Viettel Post, J&T)',
+      'Đa chi nhánh, Công nợ 2 chiều, Nhắc thuốc & Xuất HĐĐT (TT78)',
+    ],
+  },
+  {
+    id: 'pro_yearly',
+    name: 'Gói Pro 1 Năm',
+    price: 3990000,
+    days: 365,
+    badge: 'Tiết kiệm 2 tháng',
+    features: [
+      'Toàn bộ tính năng Gói Pro trong 365 ngày',
+      'Ưu tiên hỗ trợ kỹ thuật & Sao lưu PostgreSQL tự động',
+      'Tặng 2 tháng sử dụng miễn phí so với đóng từng tháng',
+    ],
+  },
+];
+
+function isSuperAdminUser(user) {
+  return Boolean(user?.email && ADMIN_EMAILS.has(String(user.email).trim().toLowerCase()));
+}
+
+function getEffectiveSubscription(shop, user) {
+  if (isSuperAdminUser(user)) {
+    return {
+      plan: 'pro',
+      planName: 'Chủ Hệ Thống (Super Admin)',
+      status: 'active',
+      isSuperAdmin: true,
+      daysLeft: 9999,
+      expiresAt: '2099-12-31T23:59:59.000Z',
+    };
+  }
+  const sub = shop?.subscription || {};
+  const nowMs = Date.now();
+  const defaultExp = new Date(nowMs + 14 * 86400000).toISOString();
+  const expiresAt = sub.expiresAt || defaultExp;
+  const expMs = new Date(expiresAt).getTime();
+  const daysLeft = Math.max(0, Math.ceil((expMs - nowMs) / 86400000));
+  const rawStatus = sub.status || 'active';
+  const status = rawStatus === 'suspended' ? 'suspended' : expMs <= nowMs ? 'expired' : 'active';
+  const plan = sub.plan || 'trial';
+  const planName =
+    plan === 'pro' || plan === 'pro_yearly'
+      ? 'Gói Pro'
+      : plan === 'basic'
+        ? 'Gói Cơ Bản'
+        : 'Dùng thử 14 ngày';
+  return {
+    plan,
+    planName,
+    status,
+    isSuperAdmin: false,
+    daysLeft,
+    expiresAt,
+    lastPaidAt: sub.lastPaidAt || '',
+    lastPaidAmount: sub.lastPaidAmount || 0,
+  };
+}
+
+function requireSuperAdmin(req, res, next) {
+  if (!isSuperAdminUser(req.localUser)) {
+    return res.status(403).json({ ok: false, error: 'Chỉ tài khoản Quản trị Hệ thống (Super Admin) mới có quyền truy cập.' });
+  }
+  next();
+}
+
 app.get('/api/local/state', requireLocalAuth, (req, res) => {
   const uid = req.localUser.uid;
   const dbData = readDb();
+  const userObj = dbData.users[uid] || req.localUser;
+  const shop = dbData.shops[uid] || null;
+  const subscription = getEffectiveSubscription(shop, userObj);
   return res.json({
     ok: true,
-    settings: dbData.shops[uid] || null,
+    settings: shop,
+    subscription,
+    isSuperAdmin: subscription.isSuperAdmin,
     services: dbData.services.filter((x) => x.ownerId === uid),
     supplies: dbData.supplies.filter((x) => x.ownerId === uid),
     transfers: dbData.transfers.filter((x) => x.ownerId === uid).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')),
@@ -288,6 +390,173 @@ app.post('/api/local/seed-defaults', requireLocalAuth, (req, res) => {
   }
   writeDb(dbData);
   return res.json({ ok: true });
+});
+
+// SaaS Plans & Billing Info
+app.get('/api/saas/plans', (_req, res) => {
+  return res.json({
+    ok: true,
+    plans: SAAS_PLANS,
+    paymentBank: {
+      bankId: process.env.SAAS_BANK_ID || 'VCB',
+      accountNumber: process.env.SAAS_ACCOUNT_NUMBER || '9866606791',
+      accountName: process.env.SAAS_ACCOUNT_NAME || 'NGUYEN DUY THIEN',
+    },
+  });
+});
+
+// Super Admin: List all tenant stores & SaaS revenue
+app.get('/api/admin/overview', requireLocalAuth, requireSuperAdmin, (req, res) => {
+  const dbData = readDb();
+  const usersList = Object.values(dbData.users || {});
+  const stores = usersList
+    .map((u) => {
+      const shop = dbData.shops[u.uid] || {};
+      const sub = getEffectiveSubscription(shop, u);
+      const ordersCount = dbData.transfers.filter((t) => t.ownerId === u.uid).length;
+      const gmv = dbData.transfers
+        .filter((t) => t.ownerId === u.uid)
+        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      return {
+        uid: u.uid,
+        shortCode: u.uid.replace(/^shop_/, '').slice(0, 6).toUpperCase(),
+        displayName: u.displayName,
+        email: u.email,
+        phoneNumber: u.phoneNumber || '',
+        shopName: shop.shopName || u.displayName || 'Chưa đặt tên',
+        createdAt: u.createdAt || '',
+        ordersCount,
+        gmv,
+        subscription: sub,
+      };
+    })
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+  const saasRevenue = (dbData.saasPayments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const stats = {
+    totalStores: stores.length,
+    paidStores: stores.filter((s) => !s.subscription.isSuperAdmin && (s.subscription.plan === 'basic' || s.subscription.plan === 'pro' || s.subscription.plan === 'pro_yearly') && s.subscription.status === 'active').length,
+    trialStores: stores.filter((s) => s.subscription.plan === 'trial' && s.subscription.status === 'active').length,
+    expiredOrSuspended: stores.filter((s) => s.subscription.status !== 'active').length,
+    saasRevenue,
+  };
+
+  return res.json({
+    ok: true,
+    stats,
+    stores,
+    payments: (dbData.saasPayments || []).slice(0, 50),
+    saasWebhookSecret: process.env.SAAS_WEBHOOK_SECRET || dbData.shops[req.localUser.uid]?.webhookToken || '',
+  });
+});
+
+// Super Admin: Activate, extend, upgrade, or suspend any store
+app.post('/api/admin/update-subscription', requireLocalAuth, requireSuperAdmin, (req, res) => {
+  const { targetUid, plan, status, addDays, paidAmount } = req.body || {};
+  if (!targetUid) {
+    return res.status(400).json({ ok: false, error: 'Thiếu targetUid.' });
+  }
+  const dbData = readDb();
+  if (!dbData.users[targetUid]) {
+    return res.status(404).json({ ok: false, error: 'Không tìm thấy cửa hàng này.' });
+  }
+  const existingShop = dbData.shops[targetUid] || { ownerId: targetUid };
+  const currentSub = getEffectiveSubscription(existingShop, dbData.users[targetUid]);
+  const baseMs = Math.max(Date.now(), new Date(currentSub.expiresAt).getTime());
+  const daysToAdd = Number(addDays) || 0;
+  const nextExpires = daysToAdd !== 0
+    ? new Date(baseMs + daysToAdd * 86400000).toISOString()
+    : currentSub.expiresAt;
+
+  const nextSub = {
+    ...(existingShop.subscription || {}),
+    plan: plan || currentSub.plan || 'pro',
+    status: status || 'active',
+    expiresAt: nextExpires,
+    updatedAt: new Date().toISOString(),
+  };
+  if (Number(paidAmount) > 0) {
+    nextSub.lastPaidAt = new Date().toISOString();
+    nextSub.lastPaidAmount = Number(paidAmount);
+    dbData.saasPayments.unshift({
+      id: `saas_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      uid: targetUid,
+      shopName: existingShop.shopName || dbData.users[targetUid].displayName,
+      plan: nextSub.plan,
+      amount: Number(paidAmount),
+      daysAdded: daysToAdd,
+      source: 'admin',
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  dbData.shops[targetUid] = { ...existingShop, ownerId: targetUid, subscription: nextSub };
+  writeDb(dbData);
+  return res.json({ ok: true, subscription: getEffectiveSubscription(dbData.shops[targetUid], dbData.users[targetUid]) });
+});
+
+// SaaS Auto-Renewal Webhook (when customer pays HVDG <SHORTCODE> via VietQR)
+app.post('/api/webhook/saas-billing', (req, res) => {
+  try {
+    const dbData = readDb();
+    const adminUser = Object.values(dbData.users || {}).find((u) => isSuperAdminUser(u));
+    const expectedSecret = process.env.SAAS_WEBHOOK_SECRET || (adminUser ? dbData.shops[adminUser.uid]?.webhookToken : '');
+    const provided = extractWebhookSecret(req);
+    if (!expectedSecret || provided !== expectedSecret) {
+      return res.status(403).json({ ok: false, error: 'Invalid SaaS webhook secret' });
+    }
+    const items = parseBankPayload(req.body);
+    let renewed = 0;
+    for (const tx of items) {
+      const content = String(tx.transferContent || '').toUpperCase();
+      const match = content.match(/HVDG[\s\-_]*([A-Z0-9]{4,10})/i);
+      if (!match) continue;
+      const code = match[1].toUpperCase();
+      const targetUser = Object.values(dbData.users || {}).find((u) =>
+        u.uid.replace(/^shop_/, '').slice(0, 6).toUpperCase() === code
+      );
+      if (!targetUser) continue;
+
+      const amt = Number(tx.amount) || 0;
+      let plan = 'basic';
+      let days = 30;
+      if (amt >= 3500000) { plan = 'pro_yearly'; days = 365; }
+      else if (amt >= 350000) { plan = 'pro'; days = 30; }
+      else if (amt >= 180000) { plan = 'basic'; days = 30; }
+      else continue;
+
+      const existingShop = dbData.shops[targetUser.uid] || { ownerId: targetUser.uid };
+      const curSub = getEffectiveSubscription(existingShop, targetUser);
+      const baseMs = Math.max(Date.now(), new Date(curSub.expiresAt).getTime());
+      dbData.shops[targetUser.uid] = {
+        ...existingShop,
+        ownerId: targetUser.uid,
+        subscription: {
+          plan,
+          status: 'active',
+          expiresAt: new Date(baseMs + days * 86400000).toISOString(),
+          lastPaidAt: new Date().toISOString(),
+          lastPaidAmount: amt,
+        },
+      };
+      dbData.saasPayments.unshift({
+        id: `saas_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        uid: targetUser.uid,
+        shopName: existingShop.shopName || targetUser.displayName,
+        plan,
+        amount: amt,
+        daysAdded: days,
+        bankRef: tx.bankRef,
+        source: 'webhook',
+        createdAt: new Date().toISOString(),
+      });
+      renewed++;
+    }
+    if (renewed > 0) writeDb(dbData);
+    return res.json({ ok: true, renewed });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 const BACKUP_COLS = ['services', 'supplies', 'transfers', 'expenses', 'customers', 'shipments', 'staff', 'debts', 'promos', 'branches', 'auditLogs', 'attendance'];
@@ -325,6 +594,173 @@ app.post('/api/local/restore', requireLocalAuth, (req, res) => {
   }
   writeDb(dbData);
   return res.json({ ok: true });
+});
+
+// SaaS Plans & Billing Info
+app.get('/api/saas/plans', (_req, res) => {
+  return res.json({
+    ok: true,
+    plans: SAAS_PLANS,
+    paymentBank: {
+      bankId: process.env.SAAS_BANK_ID || 'VCB',
+      accountNumber: process.env.SAAS_ACCOUNT_NUMBER || '9866606791',
+      accountName: process.env.SAAS_ACCOUNT_NAME || 'NGUYEN DUY THIEN',
+    },
+  });
+});
+
+// Super Admin: List all tenant stores & SaaS revenue
+app.get('/api/admin/overview', requireLocalAuth, requireSuperAdmin, (req, res) => {
+  const dbData = readDb();
+  const usersList = Object.values(dbData.users || {});
+  const stores = usersList
+    .map((u) => {
+      const shop = dbData.shops[u.uid] || {};
+      const sub = getEffectiveSubscription(shop, u);
+      const ordersCount = dbData.transfers.filter((t) => t.ownerId === u.uid).length;
+      const gmv = dbData.transfers
+        .filter((t) => t.ownerId === u.uid)
+        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      return {
+        uid: u.uid,
+        shortCode: u.uid.replace(/^shop_/, '').slice(0, 6).toUpperCase(),
+        displayName: u.displayName,
+        email: u.email,
+        phoneNumber: u.phoneNumber || '',
+        shopName: shop.shopName || u.displayName || 'Chưa đặt tên',
+        createdAt: u.createdAt || '',
+        ordersCount,
+        gmv,
+        subscription: sub,
+      };
+    })
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+  const saasRevenue = (dbData.saasPayments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const stats = {
+    totalStores: stores.length,
+    paidStores: stores.filter((s) => !s.subscription.isSuperAdmin && (s.subscription.plan === 'basic' || s.subscription.plan === 'pro' || s.subscription.plan === 'pro_yearly') && s.subscription.status === 'active').length,
+    trialStores: stores.filter((s) => s.subscription.plan === 'trial' && s.subscription.status === 'active').length,
+    expiredOrSuspended: stores.filter((s) => s.subscription.status !== 'active').length,
+    saasRevenue,
+  };
+
+  return res.json({
+    ok: true,
+    stats,
+    stores,
+    payments: (dbData.saasPayments || []).slice(0, 50),
+    saasWebhookSecret: process.env.SAAS_WEBHOOK_SECRET || dbData.shops[req.localUser.uid]?.webhookToken || '',
+  });
+});
+
+// Super Admin: Activate, extend, upgrade, or suspend any store
+app.post('/api/admin/update-subscription', requireLocalAuth, requireSuperAdmin, (req, res) => {
+  const { targetUid, plan, status, addDays, paidAmount } = req.body || {};
+  if (!targetUid) {
+    return res.status(400).json({ ok: false, error: 'Thiếu targetUid.' });
+  }
+  const dbData = readDb();
+  if (!dbData.users[targetUid]) {
+    return res.status(404).json({ ok: false, error: 'Không tìm thấy cửa hàng này.' });
+  }
+  const existingShop = dbData.shops[targetUid] || { ownerId: targetUid };
+  const currentSub = getEffectiveSubscription(existingShop, dbData.users[targetUid]);
+  const baseMs = Math.max(Date.now(), new Date(currentSub.expiresAt).getTime());
+  const daysToAdd = Number(addDays) || 0;
+  const nextExpires = daysToAdd !== 0
+    ? new Date(baseMs + daysToAdd * 86400000).toISOString()
+    : currentSub.expiresAt;
+
+  const nextSub = {
+    ...(existingShop.subscription || {}),
+    plan: plan || currentSub.plan || 'pro',
+    status: status || 'active',
+    expiresAt: nextExpires,
+    updatedAt: new Date().toISOString(),
+  };
+  if (Number(paidAmount) > 0) {
+    nextSub.lastPaidAt = new Date().toISOString();
+    nextSub.lastPaidAmount = Number(paidAmount);
+    dbData.saasPayments.unshift({
+      id: `saas_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      uid: targetUid,
+      shopName: existingShop.shopName || dbData.users[targetUid].displayName,
+      plan: nextSub.plan,
+      amount: Number(paidAmount),
+      daysAdded: daysToAdd,
+      source: 'admin',
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  dbData.shops[targetUid] = { ...existingShop, ownerId: targetUid, subscription: nextSub };
+  writeDb(dbData);
+  return res.json({ ok: true, subscription: getEffectiveSubscription(dbData.shops[targetUid], dbData.users[targetUid]) });
+});
+
+// SaaS Auto-Renewal Webhook (when customer pays HVDG <SHORTCODE> via VietQR)
+app.post('/api/webhook/saas-billing', (req, res) => {
+  try {
+    const dbData = readDb();
+    const adminUser = Object.values(dbData.users || {}).find((u) => isSuperAdminUser(u));
+    const expectedSecret = process.env.SAAS_WEBHOOK_SECRET || (adminUser ? dbData.shops[adminUser.uid]?.webhookToken : '');
+    const provided = extractWebhookSecret(req);
+    if (!expectedSecret || provided !== expectedSecret) {
+      return res.status(403).json({ ok: false, error: 'Invalid SaaS webhook secret' });
+    }
+    const items = parseBankPayload(req.body);
+    let renewed = 0;
+    for (const tx of items) {
+      const content = String(tx.transferContent || '').toUpperCase();
+      const match = content.match(/HVDG[\s\-_]*([A-Z0-9]{4,10})/i);
+      if (!match) continue;
+      const code = match[1].toUpperCase();
+      const targetUser = Object.values(dbData.users || {}).find((u) =>
+        u.uid.replace(/^shop_/, '').slice(0, 6).toUpperCase() === code
+      );
+      if (!targetUser) continue;
+
+      const amt = Number(tx.amount) || 0;
+      let plan = 'basic';
+      let days = 30;
+      if (amt >= 3500000) { plan = 'pro_yearly'; days = 365; }
+      else if (amt >= 350000) { plan = 'pro'; days = 30; }
+      else if (amt >= 180000) { plan = 'basic'; days = 30; }
+      else continue;
+
+      const existingShop = dbData.shops[targetUser.uid] || { ownerId: targetUser.uid };
+      const curSub = getEffectiveSubscription(existingShop, targetUser);
+      const baseMs = Math.max(Date.now(), new Date(curSub.expiresAt).getTime());
+      dbData.shops[targetUser.uid] = {
+        ...existingShop,
+        ownerId: targetUser.uid,
+        subscription: {
+          plan,
+          status: 'active',
+          expiresAt: new Date(baseMs + days * 86400000).toISOString(),
+          lastPaidAt: new Date().toISOString(),
+          lastPaidAmount: amt,
+        },
+      };
+      dbData.saasPayments.unshift({
+        id: `saas_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        uid: targetUser.uid,
+        shopName: existingShop.shopName || targetUser.displayName,
+        plan,
+        amount: amt,
+        daysAdded: days,
+        bankRef: tx.bankRef,
+        source: 'webhook',
+        createdAt: new Date().toISOString(),
+      });
+      renewed++;
+    }
+    if (renewed > 0) writeDb(dbData);
+    return res.json({ ok: true, renewed });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.put('/api/local/settings', requireLocalAuth, (req, res) => {

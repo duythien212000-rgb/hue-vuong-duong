@@ -19,6 +19,7 @@ import {
   Camera,
   CheckCircle2,
   Copy,
+  Crown,
   Download,
   ExternalLink,
   LayoutDashboard,
@@ -83,6 +84,8 @@ import BankSyncTab from './components/BankSyncTab';
 import CustomersTab from './components/CustomersTab';
 import ShippingTab from './components/ShippingTab';
 import ErpProTab from './components/ErpProTab';
+import SuperAdminTab from './components/SuperAdminTab';
+import SaasUpgradeModal from './components/SaasUpgradeModal';
 import SuppliesTab from './components/SuppliesTab';
 import SettingsTab from './components/SettingsTab';
 import ThemeTab from './components/ThemeTab';
@@ -227,6 +230,9 @@ export default function App() {
   const [ownerUnlockErr, setOwnerUnlockErr] = useState('');
   const [ownerUnlockLoading, setOwnerUnlockLoading] = useState(false);
   const [mirrorRestoreAvailable, setMirrorRestoreAvailable] = useState(false);
+  const [subscription, setSubscription] = useState(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const activeRoleMeta = Array.isArray(settings?.customRoles)
     ? settings.customRoles.find((r) => r.id === activeStaff?.role)
     : null;
@@ -282,9 +288,10 @@ export default function App() {
     }
   };
 
-  const visibleNavItems = hideCost
-    ? NAV_ITEMS.filter((item) => item.id !== 'settings')
-    : NAV_ITEMS;
+  const visibleNavItems = [
+    ...(hideCost ? NAV_ITEMS.filter((item) => item.id !== 'settings') : NAV_ITEMS),
+    ...(isSuperAdmin && !activeStaff ? [{ id: 'superadmin', label: 'Siêu quản trị', icon: Crown }] : []),
+  ];
 
   // Modals
   const [transferModal, setTransferModal] = useState(null); // null | 'new' | transferObj
@@ -353,6 +360,8 @@ export default function App() {
         state = await localApi('/api/local/state', 'GET');
       }
       if (state.settings) setSettings({ ...DEFAULT_SETTINGS, ...state.settings });
+      if (state.subscription) setSubscription(state.subscription);
+      setIsSuperAdmin(Boolean(state.isSuperAdmin));
       if (Array.isArray(state.services)) setServices(state.services);
       if (Array.isArray(state.supplies)) setSupplies(state.supplies);
       if (Array.isArray(state.transfers)) setTransfers(state.transfers);
@@ -2370,6 +2379,26 @@ export default function App() {
               )}
             </div>
           )}
+
+          <div
+            style={{
+              marginTop: 14,
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-sm)',
+              background: '#F6FBF7',
+              border: '1px solid var(--border-hairline)',
+              textAlign: 'left',
+              fontSize: 12,
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <div style={{ fontWeight: 700, color: 'var(--brand-primary)', marginBottom: 4 }}>
+              Bảng giá Phần mềm Nhà thuốc Đông y
+            </div>
+            <div>• <strong>Dùng thử Pro:</strong> Miễn phí 14 ngày đầu</div>
+            <div>• <strong>Gói Cơ Bản:</strong> 199.000đ/tháng (POS, Kho Lô/HSD, VietQR, CRM)</div>
+            <div>• <strong>Gói Pro:</strong> 399.000đ/tháng (Thêm Nhân sự, 4 Hãng ship, Chi nhánh, HĐĐT)</div>
+          </div>
         </div>
       </div>
     );
@@ -2480,6 +2509,26 @@ export default function App() {
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             <strong>{user.displayName || 'Chủ nhà thuốc'}</strong> ({user.email})
           </div>
+          {subscription && !isSuperAdmin && user?.uid !== 'demo-local' && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ justifyContent: 'space-between', background: '#FEF3C7', borderColor: '#F59E0B', color: '#92400E' }}
+              onClick={() => setShowUpgradeModal(true)}
+            >
+              <span><Crown size={13} style={{ display: 'inline', marginRight: 4 }} />{subscription.planName}</span>
+              <strong>Còn {subscription.daysLeft}đ • Nâng cấp</strong>
+            </button>
+          )}
+          {isSuperAdmin && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setActiveTab('superadmin')}
+            >
+              <Crown size={14} /> Siêu quản trị SaaS
+            </button>
+          )}
           <button className="btn btn-secondary btn-sm" onClick={() => setShowShopQR(true)}>
             <QrCode size={15} /> Mã QR Vietcombank
           </button>
@@ -2814,6 +2863,12 @@ export default function App() {
             settings={settings}
             defaultLogo={logoImg}
             onSaveSettings={handleSaveSettings}
+          />
+        )}
+        {activeTab === 'superadmin' && isSuperAdmin && (
+          <SuperAdminTab
+            localApi={localApi}
+            onCopy={handleCopy}
           />
         )}
       </main>
@@ -3541,6 +3596,30 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <SaasUpgradeModal
+        open={
+          showUpgradeModal ||
+          Boolean(
+            subscription &&
+              !isSuperAdmin &&
+              user?.uid !== 'demo-local' &&
+              (subscription.status === 'expired' || subscription.status === 'suspended')
+          )
+        }
+        locked={Boolean(
+          subscription &&
+            !isSuperAdmin &&
+            user?.uid !== 'demo-local' &&
+            (subscription.status === 'expired' || subscription.status === 'suspended')
+        )}
+        user={user}
+        subscription={subscription}
+        onClose={() => setShowUpgradeModal(false)}
+        onRefreshState={() => loadLocalShopState(user)}
+        onSignOut={handleSignOut}
+        onCopy={handleCopy}
+      />
 
       {toast && (
         <div className="toast">
