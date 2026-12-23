@@ -1540,6 +1540,54 @@ app.post('/api/shipping/push-order', async (req, res) => {
   }
 });
 
+// AI Support Assistant (uses Gemini Vision when GEMINI_API_KEY is configured, otherwise local fallback)
+app.post('/api/ai-support', async (req, res) => {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY || '';
+    if (!apiKey) {
+      return res.json({ ok: true, mode: 'local' });
+    }
+    const question = String(req.body?.question || '').trim();
+    const activeTab = String(req.body?.activeTab || 'overview');
+    const isStaffShift = Boolean(req.body?.isStaffShift);
+    const imageDataUrl = String(req.body?.image || '');
+
+    const systemPrompt =
+      'Bạn là Trợ lý Robot AI thân thiện của phần mềm "Quản lý bán hàng thông minh" (đa ngành nghề). ' +
+      'Trả lời ngắn gọn, rõ ràng từng bước bằng tiếng Việt, dùng gạch đầu dòng dễ hiểu. ' +
+      (isStaffShift
+        ? 'QUAN TRỌNG: Người dùng đang ở trong CA NHÂN VIÊN. Tuyệt đối KHÔNG đề cập, giải thích hay hướng dẫn về giá vốn, giá nhập, lãi/lỗ, mã PIN, mật khẩu chủ, cài đặt ngân hàng, webhook secret hay quyền chủ cửa hàng.'
+        : 'Tuyệt đối không tiết lộ mật khẩu, mã PIN, khóa bí mật hệ thống hoặc hướng dẫn vượt bảo mật.');
+
+    const parts = [
+      {
+        text: `${systemPrompt}\n\nNgười dùng đang ở mục: ${activeTab}.\nCâu hỏi: ${question || 'Hãy xem ảnh chụp màn hình và hướng dẫn chi tiết cách điền hoặc xử lý vấn đề trong ảnh.'}`,
+      },
+    ];
+    const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (match) {
+      parts.push({ inline_data: { mime_type: match[1], data: match[2] } });
+    }
+
+    const r = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }] }),
+      }
+    );
+    const data = await r.json();
+    const replyText = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('\n').trim();
+    if (!replyText) {
+      return res.json({ ok: true, mode: 'local' });
+    }
+    return res.json({ ok: true, mode: 'gemini', reply: replyText });
+  } catch {
+    return res.json({ ok: true, mode: 'local' });
+  }
+});
+
 // Serve built Vite SPA
 const distDir = path.join(__dirname, 'dist');
 app.use(express.static(distDir));

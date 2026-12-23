@@ -366,6 +366,18 @@ const KNOWLEDGE_BASE = [
       'Sau đó app sẽ mở toàn màn hình như ứng dụng riêng!',
   },
   {
+    id: 'troubleshoot-save',
+    tabs: [],
+    phrases: ['khong luu duoc', 'loi luu', 'bam luu khong an', 'khong bam duoc', 'bi loi', 'khong chay', 'bi cat', 'bi che'],
+    tokens: ['luu', 'loi', 'bam', 'cat', 'che', 'sua'],
+    targetTab: null,
+    answer:
+      'Nếu bạn gặp tình trạng **không lưu được** hoặc **nút bị che/lỗi hiển thị**:\n' +
+      '1. Kiểm tra lại các ô có dấu `*` (bắt buộc) xem đã điền đủ chưa.\n' +
+      '2. Nếu tải **Logo/Ảnh** quá nặng, hãy chọn ảnh nhẹ hơn (dưới 3MB) rồi bấm **Lưu** và chờ thông báo xanh hiện lên.\n' +
+      '3. Bấm tải lại trang (**F5** / kéo xuống tải lại trên điện thoại) để cập nhật phiên bản mới nhất.',
+  },
+  {
     id: 'pricing-upgrade',
     tabs: [],
     phrases: ['bang gia', 'goi cuoc', 'nang cap', 'gia han', 'het han', 'dung thu', 'bao nhieu tien', 'gia bao nhieu', 'thanh toan goi', 'phi phan mem'],
@@ -513,6 +525,59 @@ function resolveBotAnswer(question, activeTab, lastBotTopicId = null, isStaffShi
   };
 }
 
+const VISUAL_SCREEN_GUIDES = {
+  overview:
+    '**Trên màn hình Tổng quan**, bạn có thể:\n' +
+    '• Xem **Doanh thu, Chi phí & Lợi nhuận ròng** theo khoảng ngày.\n' +
+    '• Xem cảnh báo hàng sắp hết tồn / sắp hết hạn.\n' +
+    '• Bấm **Xuất báo cáo / Sao lưu** để tải dữ liệu về máy.',
+  pos:
+    '**Trên màn hình Bán hàng (POS)**, các nút chính gồm:\n' +
+    '• **+ Thêm sản phẩm / DV**: Tạo sản phẩm mới hoặc combo.\n' +
+    '• **+ Đơn chờ** (`Đơn 1`, `Đơn 2`...): Giữ nhiều giỏ hàng cùng lúc khi đông khách.\n' +
+    '• **Nhân viên chốt đơn**: Chọn người bán 1 chạm.\n' +
+    '• **Thanh toán / VietQR / In K80**: Hiện QR động đúng số tiền và in hóa đơn.',
+  supplies:
+    '**Trên màn hình Kho & Giá nhập**, bạn thao tác:\n' +
+    '• **Thêm mặt hàng**: Nhập tên, đơn vị, tồn kho, giá nhập, số lô & HSD.\n' +
+    '• **Ghi chi nhập hàng**: Lưu các khoản chi nhập hàng/vận hành.\n' +
+    '• **Kiểm kho & Hao hụt**: Nhập số lượng thực tế trên kệ để cân bằng kho.',
+  settings:
+    '**Trên màn hình Cài đặt**, các ô cần điền:\n' +
+    '• **Ngân hàng**: Chọn ngân hàng nhận tiền.\n' +
+    '• **Số tài khoản**: Nhập chính xác STK của bạn.\n' +
+    '• **Tên chủ tài khoản**: Nhập **CHỮ IN HOA KHÔNG DẤU** (VD: `NGUYEN VAN A`).\n' +
+    '• Xong bấm **Lưu cài đặt** ở phía dưới.',
+  theme:
+    '**Trên màn hình Giao diện**, bạn thao tác:\n' +
+    '• Chọn **Bảng màu chủ đạo** yêu thích.\n' +
+    '• Nhập **Tên cửa hàng**, **Slogan** và bấm tải **Logo** lên.\n' +
+    '• Bấm **Lưu Logo & Slogan** để lưu vĩnh viễn.',
+  'bank-sync':
+    '**Trên màn hình Đọc tin CK**, bạn thao tác:\n' +
+    '• Sao chép **Link nhận Webhook** và **Mã bảo mật** để gắn vào SePay/Casso, Phím tắt iPhone hoặc App Android.\n' +
+    '• Bấm **Thử gửi 1 giao dịch mẫu** để kiểm tra tiền cộng vào **Tiền vào TK**.',
+  shipping:
+    '**Trên màn hình Giao hàng**, bạn thao tác:\n' +
+    '• Chọn đơn -> so sánh cước **GHTK, GHN, Viettel Post, J&T**.\n' +
+    '• Kiểm tra cờ **Cảnh báo bom hàng** theo SĐT khách.\n' +
+    '• Bấm **Đẩy đơn**, **In hàng loạt** hoặc theo dõi **Đối soát COD**.',
+  customers:
+    '**Trên màn hình Khách hàng (CRM)**, bạn thao tác:\n' +
+    '• Xem danh sách khách hàng tự động lưu từ POS, điểm tích lũy & hạng thành viên.\n' +
+    '• Bấm nút gửi tin nhắn chăm sóc / chúc mừng qua Zalo/SMS.',
+  erp:
+    '**Trên màn hình Mở rộng / Nhân sự**, bạn thao tác:\n' +
+    '• Quản lý **Nhân viên**, **Chấm công vào/ra ca** và xét lương.\n' +
+    '• Quản lý **Công nợ 2 chiều**, **Đa chi nhánh** và **Xuất HĐĐT (TT78)**.',
+};
+
+const STAFF_VISUAL_POS_GUIDE =
+  '**Trong ca nhân viên**, bạn có thể:\n' +
+  '• Chọn sản phẩm hoặc quét mã vạch đưa vào giỏ ở **Bán hàng (POS)**.\n' +
+  '• Dùng **+ Đơn chờ** (`Đơn 1`, `Đơn 2`...) khi có nhiều khách.\n' +
+  '• Tạo mã **VietQR** cho khách quét thanh toán, in hóa đơn K80 và lưu SĐT khách tích điểm.';
+
 function renderFormattedText(text) {
   const lines = String(text || '').split('\n');
   return lines.map((line, i) => {
@@ -552,6 +617,8 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [pendingImage, setPendingImage] = useState(null); // { dataUrl, name }
+  const [isDragging, setIsDragging] = useState(false);
+  const [sending, setSending] = useState(false);
   const [mobileBottomOffset, setMobileBottomOffset] = useState(null);
   const [messages, setMessages] = useState(() => [
     {
@@ -652,42 +719,76 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
     }
   };
 
-  const askBot = (text, imageObj = null) => {
+  const askBot = async (text, imageObj = null) => {
     const q = String(text || '').trim();
     if (!q && !imageObj) return;
-    const lastBot = [...messages].reverse().find((m) => m.role === 'bot');
+    if (sending) return;
 
-    let reply;
-    if (imageObj && !q) {
-      const tabEntry = KNOWLEDGE_BASE.find(
-        (e) => e.tabs.includes(activeTab) && (!isStaffShift || !STAFF_RESTRICTED_TOPICS.has(e.id))
-      );
-      reply = {
-        topicId: tabEntry?.id || null,
-        text:
-          `Mình đã nhận **ảnh chụp màn hình** bạn gửi 📸 (bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}**).\n` +
-          (tabEntry
-            ? `${tabEntry.answer}\n\nNếu trong ảnh là một lỗi hoặc ô cụ thể khác, bạn gõ thêm 1 câu ngắn (VD: *"ô này điền gì"*, *"không lưu được"*) để mình chỉ chính xác nhé!`
-            : 'Bạn hãy nhắn thêm 1 câu ngắn mô tả chỗ bạn đang vướng trong ảnh (VD: *"ô này điền gì"*, *"cách sửa chỗ này"*) để mình hướng dẫn chuẩn nhất nhé!'),
-        targetTab: tabEntry?.targetTab || null,
-      };
-    } else {
-      const rawReply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null, isStaffShift);
-      reply = imageObj
-        ? {
-            ...rawReply,
-            text: `Mình đã nhận ảnh và câu hỏi của bạn 📸:\n\n${rawReply.text}`,
-          }
-        : rawReply;
+    const lastBot = [...messages].reverse().find((m) => m.role === 'bot');
+    const userMsgId = `u_${Date.now()}`;
+    setMessages((prev) => [...prev, { id: userMsgId, role: 'user', text: q, image: imageObj?.dataUrl || '' }]);
+    setInput('');
+    setPendingImage(null);
+
+    let reply = null;
+
+    // If an image is attached, try /api/ai-support (Gemini Vision if configured on server)
+    if (imageObj) {
+      setSending(true);
+      try {
+        const resp = await fetch('/api/ai-support', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: q,
+            activeTab,
+            isStaffShift,
+            image: imageObj.dataUrl,
+          }),
+        });
+        const data = await resp.json().catch(() => null);
+        if (data?.ok && data.mode === 'gemini' && data.reply) {
+          reply = { topicId: null, text: data.reply, targetTab: null };
+        }
+      } catch {
+        // Fallback smoothly to local visual guide below
+      } finally {
+        setSending(false);
+      }
+    }
+
+    if (!reply) {
+      if (imageObj && !q) {
+        if (isStaffShift) {
+          reply = {
+            topicId: 'pos-sales',
+            text: `Mình đã nhận **ảnh chụp màn hình** bạn gửi 📸\n\n${STAFF_VISUAL_POS_GUIDE}\n\nNếu bạn muốn hỏi cụ thể ô/nút nào trong ảnh, hãy gõ thêm 1 câu ngắn (VD: *"lỗi không lưu được"*, *"tạo mã QR"*) nhé!`,
+            targetTab: activeTab === 'pos' ? null : 'pos',
+          };
+        } else {
+          const visualGuide = VISUAL_SCREEN_GUIDES[activeTab] || VISUAL_SCREEN_GUIDES.overview;
+          const tabEntry = KNOWLEDGE_BASE.find((e) => e.tabs.includes(activeTab));
+          reply = {
+            topicId: tabEntry?.id || null,
+            text:
+              `Mình đã nhận **ảnh chụp màn hình** bạn gửi 📸 (mục **${TAB_LABELS[activeTab] || 'Trang chính'}**):\n\n` +
+              `${visualGuide}\n\n` +
+              `Nếu trong ảnh là một lỗi hoặc ô cụ thể, bạn gõ thêm 1 câu ngắn (VD: *"không lưu được"*, *"ô này điền gì"*, *"nút bị che"*) để mình chỉ chính xác ngay!`,
+            targetTab: tabEntry?.targetTab || null,
+          };
+        }
+      } else {
+        const rawReply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null, isStaffShift);
+        reply = imageObj
+          ? { ...rawReply, text: `Mình đã nhận ảnh và câu hỏi của bạn 📸:\n\n${rawReply.text}` }
+          : rawReply;
+      }
     }
 
     setMessages((prev) => [
       ...prev,
-      { id: `u_${Date.now()}`, role: 'user', text: q, image: imageObj?.dataUrl || '' },
       { id: `b_${Date.now() + 1}`, role: 'bot', topicId: reply.topicId, text: reply.text, targetTab: reply.targetTab },
     ]);
-    setInput('');
-    setPendingImage(null);
   };
 
   const handleSubmit = (e) => {
@@ -712,10 +813,21 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
     <>
       {open && (
         <div
-          className="ai-bot-window"
+          className={`ai-bot-window ${isDragging ? 'dragging' : ''}`}
           style={mobileBottomOffset ? { bottom: mobileBottomOffset, maxHeight: `calc(100dvh - ${mobileBottomOffset} - 20px)` } : undefined}
           role="dialog"
           aria-label="Trợ lý AI hỗ trợ khách hàng"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const file = e.dataTransfer?.files?.[0];
+            if (file) readImageAsDataUrl(file);
+          }}
         >
           <div className="ai-bot-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -783,6 +895,16 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
                 </div>
               </div>
             ))}
+            {sending && (
+              <div className="ai-bot-msg-row bot">
+                <div className="ai-bot-mini-avatar">
+                  <CuteRobotAvatar size={26} />
+                </div>
+                <div className="ai-bot-bubble bot" style={{ fontStyle: 'italic', color: 'var(--text-secondary)' }}>
+                  Đang phân tích ảnh &amp; câu hỏi...
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="ai-bot-quick">

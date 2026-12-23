@@ -961,3 +961,8 @@ body {
   margin-bottom: 6px;
   object-fit: cover;
 }
+
+.ai-bot-window.dragging {
+  outline: 2px dashed var(--brand-primary);
+  outline-offset: -4px;
+}
