@@ -29,12 +29,19 @@ const SLANG_MAP = {
   hddt: 'hoa don dien tu',
   hsd: 'han su dung',
   vtp: 'viettel post',
+  jt: 'j t',
   ko: 'khong',
+  k: 'khong',
   dc: 'duoc',
   mk: 'mat khau',
   nh: 'ngan hang',
   gd: 'giao dien',
   ct: 'chi tiet',
+  bill: 'hoa don',
+  shop: 'cua hang',
+  app: 'phan mem',
+  bung: 'bom',
+  huy: 'hoan',
 };
 
 function expandSlang(norm) {
@@ -92,7 +99,7 @@ const QUICK_BY_TAB = {
   settings: ['Mục Ngân hàng điền gì?', 'Mã PIN bảo mật dùng làm gì?', 'Cách đổi về quyền Chủ?'],
   theme: ['Cách sửa tên shop & slogan?', 'Cách tải lên Logo cửa hàng?', 'Đổi màu chủ đạo ở đâu?'],
   'bank-sync': ['Đọc tin tự động là sao?', 'Link Webhook gắn ở đâu?', 'Test nhận tiền mẫu thế nào?'],
-  shipping: ['Cách đẩy đơn GHTK/GHN/VTP?', 'Cảnh báo bom hàng hoạt động sao?', 'In hàng loạt phiếu gửi?'],
+  shipping: ['COD là sao?', 'Cách đẩy đơn GHTK/GHN/VTP?', 'Cảnh báo bom hàng hoạt động sao?'],
   customers: ['Cách tích điểm & phân hạng?', 'Lưu hồ sơ khách ở đâu?', 'Gửi tin chúc mừng khách?'],
   erp: ['Cách tạo tài khoản nhân viên?', 'Ẩn giá vốn với nhân viên?', 'Xuất hóa đơn điện tử TT78?'],
 };
@@ -100,7 +107,7 @@ const QUICK_BY_TAB = {
 const DEFAULT_QUICK = [
   'Cách sửa tên, slogan & logo?',
   'Mục Ngân hàng điền gì?',
-  'Cách bán hàng & tạo QR?',
+  'COD là sao?',
   'Đọc tin tự động là sao?',
 ];
 
@@ -123,128 +130,145 @@ const SECURITY_RESTRICTED_PATTERNS = [
 
 const KNOWLEDGE_BASE = [
   {
-    id: 'overview-profit',
-    tabs: ['overview'],
-    phrases: ['lai lo', 'doanh thu', 'bao cao', 'loi nhuan', 'xuat bao cao', 'thong ke', 'tong quan', 'sao luu', 'excel', 'csv'],
-    tokens: ['lai', 'lo', 'bao', 'cao', 'doanh', 'thu', 'loi', 'nhuan', 'xuat', 'thong', 'ke'],
-    targetTab: 'overview',
+    id: 'cod',
+    tabs: ['shipping'],
+    phrases: ['cod', 'thu ho', 'doi soat cod', 'tien thu ho', 'hang van chuyen tra tien'],
+    tokens: ['cod', 'thu', 'ho', 'doi', 'soat', 'shipper'],
+    targetTab: 'shipping',
     answer:
-      'Để **xem Lãi/Lỗ & Xuất báo cáo** tại mục **Tổng quan**:\n' +
-      '• Hệ thống tự động lấy **Tổng doanh thu** trừ đi **Giá vốn hàng bán** và **Sổ chi phí nhập hàng/vận hành** để tính ra **Lợi nhuận ròng** theo ngày/tháng.\n' +
-      '• Bạn có thể lọc theo ngày cụ thể (từ ngày - đến ngày) hoặc bấm nút **Xuất báo cáo / Sao lưu JSON** để tải dữ liệu về máy.\n' +
-      '• Ngoài ra có cảnh báo tồn kho sắp hết / sắp hết hạn ngay trên màn hình Tổng quan.',
+      '**COD (Cash On Delivery)** là **tiền thu hộ** khi giao hàng qua GHTK, GHN, Viettel Post, J&T (shipper thu tiền của khách rồi chuyển trả lại cho cửa hàng).\n' +
+      'Trong mục **Giao hàng**, app giúp bạn:\n' +
+      '• Theo dõi từng đơn đang giao, đã giao hay hoàn hàng.\n' +
+      '• **Đối soát COD**: Kiểm tra xem hãng vận chuyển đã trả đủ tiền thu hộ sau khi trừ cước ship chưa, tránh thất thoát tiền.',
   },
   {
-    id: 'offline-backup',
-    tabs: ['overview', 'pos'],
-    phrases: ['offline', 'mat mang', 'khong co mang', 'internet', 'dong bo', 'mat du lieu', 'sao luu tu dong'],
-    tokens: ['offline', 'mang', 'internet', 'dong', 'bo', 'backup'],
-    targetTab: 'overview',
+    id: 'bom-hang',
+    tabs: ['shipping'],
+    phrases: ['bom hang', 'hoan don', 'khach bom', 'canh bao bom'],
+    tokens: ['bom', 'hoan', 'don'],
+    targetTab: 'shipping',
     answer:
-      'App hỗ trợ **Bán hàng Offline & Sao lưu đám mây**:\n' +
-      '• **Khi mất Wi-Fi / 4G**: Bạn vẫn lên đơn ở **Bán hàng (POS)** bình thường. Đơn hàng được lưu tạm an toàn trên trình duyệt/máy và **tự động đồng bộ** ngay khi có mạng trở lại.\n' +
-      '• **Khi có mạng**: Toàn bộ tài khoản, sản phẩm, kho, đơn hàng đều lưu tự động lên máy chủ PostgreSQL, không bị mất khi cập nhật app.',
+      '**Cảnh báo bom hàng** giúp bạn tránh gửi nhầm khách hay hoàn đơn:\n' +
+      '• Khi lên đơn ở mục **Giao hàng**, hệ thống tự kiểm tra SĐT khách đặt.\n' +
+      '• Nếu SĐT đó từng có lịch sử hoàn đơn/bom hàng nhiều lần, app sẽ **gắn cờ cảnh báo đỏ** ngay để bạn cân nhắc thu cọc trước khi gửi!',
   },
   {
-    id: 'theme',
-    tabs: ['theme'],
-    phrases: ['giao dien', 'logo', 'slogan', 'ten shop', 'ten cua hang', 'mau sac', 'mau chu dao', 'doi ten', 'tai len logo', 'thuong hieu'],
-    tokens: ['logo', 'slogan', 'mau', 'chu', 'dao', 'giao', 'dien', 'shop'],
-    targetTab: 'theme',
+    id: 'shipping-push',
+    tabs: ['shipping'],
+    phrases: ['giao hang', 'van chuyen', 'ghtk', 'ghn', 'viettel post', 'j t', 'day don', 'in hang loat', 'phieu gui', 'so sanh cuoc'],
+    tokens: ['giao', 'ship', 'ghtk', 'ghn', 'viettel', 'cuoc', 'loat', 'phieu', 'gui', 'day'],
+    targetTab: 'shipping',
     answer:
-      'Để **sửa Tên cửa hàng, Slogan, Logo & Màu chủ đạo**:\n' +
-      '1. Vào mục **Giao diện** trên thanh menu.\n' +
-      '2. Chọn **Bảng màu chủ đạo** bạn thích (áp dụng ngay lập tức).\n' +
-      '3. Nhập **Tên cửa hàng / Doanh nghiệp**, **Slogan** và bấm chọn ảnh để tải **Logo** lên.\n' +
-      '4. Bấm nút **Lưu Logo & Slogan** — thông tin mới sẽ tự hiện trên thanh bên, màn hình POS và phiếu in hóa đơn!',
+      'Để **đẩy đơn & in phiếu gửi hàng loạt** tại mục **Giao hàng**:\n' +
+      '1. Nhập API Token của hãng bạn dùng (**GHTK, GHN, Viettel Post, J&T**).\n' +
+      '2. Hệ thống tự **so sánh giá cước** rẻ nhất giữa các hãng theo địa chỉ khách.\n' +
+      '3. Bấm **Đẩy đơn** để lấy mã vận đơn thật, hoặc tích chọn nhiều đơn -> bấm **In hàng loạt phiếu gửi**!',
   },
   {
-    id: 'bank-settings',
-    tabs: ['settings'],
-    phrases: ['ngan hang', 'vietqr', 'so tai khoan', 'ten chu tai khoan', 'cai dat ngan hang', 'dien gi', 'thong tin tai khoan'],
-    tokens: ['ngan', 'hang', 'vietqr', 'tai', 'khoan', 'stk', 'dien'],
+    id: 'vietqr-bank',
+    tabs: ['settings', 'pos'],
+    phrases: ['vietqr', 'ngan hang', 'so tai khoan', 'ten chu tai khoan', 'cai dat ngan hang', 'dien gi', 'quet ma tra tien', 'ma qr chuyen khoan'],
+    tokens: ['vietqr', 'ngan', 'hang', 'tai', 'khoan', 'stk', 'qr', 'quet'],
     targetTab: 'settings',
     answer:
-      'Ở mục **Cài đặt -> Tài khoản ngân hàng nhận tiền (VietQR)**:\n' +
-      '• **Ngân hàng**: Chọn đúng ngân hàng bạn đang dùng (Vietcombank, MB, Techcombank, BIDV, ACB, VPBank...).\n' +
-      '• **Số tài khoản**: Nhập chính xác số tài khoản nhận tiền của cửa hàng.\n' +
-      '• **Tên chủ tài khoản**: Nhập **CHỮ IN HOA KHÔNG DẤU** (VD: `NGUYEN VAN A`).\n' +
-      '• Bấm **Lưu cài đặt**. Khi thanh toán đơn, app sẽ tự tạo mã VietQR kèm đúng số tiền & nội dung đơn!',
+      'Để cài **Tài khoản ngân hàng & VietQR tự động**:\n' +
+      '1. Vào mục **Cài đặt -> Tài khoản ngân hàng nhận tiền**.\n' +
+      '2. Chọn đúng **Ngân hàng**, nhập **Số tài khoản** và **Tên chủ tài khoản (IN HOA KHÔNG DẤU, VD: `NGUYEN VAN A`)**.\n' +
+      '3. Bấm **Lưu cài đặt**. Khi thanh toán đơn ở POS, app tự tạo mã **VietQR động** kèm sẵn đúng số tiền để khách quét trả ngay!',
   },
   {
     id: 'bank-sync',
     tabs: ['bank-sync', 'transfers'],
-    phrases: ['doc tin', 'tin nhan', 'tu dong', 'webhook', 'sepay', 'casso', 'iphone', 'android', 'bien dong so du', 'giao dich mau', 'tien vao'],
-    tokens: ['doc', 'tin', 'nhan', 'tu', 'dong', 'webhook', 'sepay', 'casso', 'chuyen', 'khoan', 'mau'],
+    phrases: ['doc tin', 'tin nhan', 'tu dong', 'webhook', 'sepay', 'casso', 'bien dong so du', 'giao dich mau', 'tien vao', 'iphone', 'android'],
+    tokens: ['doc', 'tin', 'nhan', 'tu', 'dong', 'webhook', 'sepay', 'casso', 'mau'],
     targetTab: 'bank-sync',
     answer:
-      '**Đọc tin CK tự động** giúp app tự nhận thông báo biến động số dư và cộng tiền ngay vào **Tiền vào TK** mà không cần nhập tay:\n' +
-      '1. Mở mục **Đọc tin CK**.\n' +
-      '2. Sao chép **Link nhận Webhook** và **Mã bảo mật** (chỉ dùng nội bộ shop của bạn).\n' +
-      '3. Gắn vào **SePay / Casso**, **Phím tắt iPhone (Automation)** hoặc **App Android đọc thông báo**.\n' +
-      '4. Để kiểm tra trước: bấm nút **Thử gửi 1 giao dịch mẫu vào Tiền vào TK** ngay trong mục này!',
+      '**Đọc tin CK tự động** giúp app tự bắt thông báo tiền vào ngân hàng và cộng ngay vào **Tiền vào TK**:\n' +
+      '1. Vào mục **Đọc tin CK**, sao chép **Link nhận Webhook** và **Mã bảo mật**.\n' +
+      '2. Gắn vào **SePay / Casso**, **Phím tắt iPhone** hoặc **App Android đọc thông báo**.\n' +
+      '3. Bạn có thể bấm **Thử gửi 1 giao dịch mẫu vào Tiền vào TK** ngay trong mục này để test kết nối!',
   },
   {
     id: 'transfers',
     tabs: ['transfers'],
-    phrases: ['tien vao tai khoan', 'so thu chi', 'cong tien', 'doi soat tien', 'lich su chuyen khoan'],
-    tokens: ['tien', 'vao', 'thu', 'chi', 'so'],
+    phrases: ['tien vao tai khoan', 'so thu chi', 'cong tien', 'lich su chuyen khoan'],
+    tokens: ['tien', 'vao', 'thu', 'chi'],
     targetTab: 'transfers',
     answer:
-      'Mục **Tiền vào TK** lưu toàn bộ dòng tiền khách chuyển khoản & tiền mặt đã thu:\n' +
-      '• Tự động cộng khi nhận Webhook từ **Đọc tin CK** hoặc khi bạn bấm **Thanh toán** ở POS.\n' +
-      '• Bạn cũng có thể bấm **+ Cộng tiền** để ghi nhận nhanh giao dịch thủ công, lọc theo ngày và kiểm tra đối chiếu cuối ngày.',
+      'Mục **Tiền vào TK** là sổ ghi nhận toàn bộ tiền khách chuyển khoản & tiền mặt đã thu:\n' +
+      '• Tự động cộng khi nhận Webhook từ **Đọc tin CK** hoặc khi chốt đơn ở POS.\n' +
+      '• Có thể bấm **+ Cộng tiền** để thêm thủ công và lọc theo từng ngày để đối chiếu cuối ca.',
+  },
+  {
+    id: 'theme',
+    tabs: ['theme'],
+    phrases: ['giao dien', 'logo', 'slogan', 'ten cua hang', 'mau chu dao', 'mau sac', 'doi ten', 'sua chu tren dau'],
+    tokens: ['logo', 'slogan', 'mau', 'chu', 'dao', 'giao', 'dien'],
+    targetTab: 'theme',
+    answer:
+      'Để **sửa Tên cửa hàng, Slogan, Logo & Màu chủ đạo**:\n' +
+      '1. Mở mục **Giao diện** trên thanh menu.\n' +
+      '2. Chọn bảng màu chủ đạo bạn thích.\n' +
+      '3. Nhập **Tên cửa hàng / Doanh nghiệp**, **Slogan** và bấm tải **Logo** lên.\n' +
+      '4. Bấm **Lưu Logo & Slogan** — toàn bộ thanh bên và phiếu in hóa đơn sẽ cập nhật ngay!',
+  },
+  {
+    id: 'pos-multi-order',
+    tabs: ['pos'],
+    phrases: ['don cho', 'nhieu don', 'dong khach', 'nhan vien chot don', 'giu don'],
+    tokens: ['don', 'cho', 'nhieu', 'dong', 'chot'],
+    targetTab: 'pos',
+    answer:
+      'Khi cửa hàng đông khách cùng lúc, bạn dùng tính năng **Đơn chờ** tại **Bán hàng (POS)**:\n' +
+      '• Bấm **+ Đơn chờ** để mở song song `Đơn 1`, `Đơn 2`, `Đơn 3`... mà không bị mất giỏ hàng của khách trước.\n' +
+      '• Chọn nhanh **Nhân viên chốt đơn (1 chạm)** ngay trên đơn để tính đúng doanh số cho từng nhân viên!',
   },
   {
     id: 'pos-sales',
     tabs: ['pos'],
-    phrases: ['ban hang', 'tao don', 'don cho', 'nhieu don', 'quet ma', 'ma vach', 'in hoa don', 'k80', 'chot don', 'gio hang', 'san pham moi', 'them san pham', 'dinh luong', 'combo'],
-    tokens: ['ban', 'don', 'cho', 'gio', 'hang', 'qr', 'in', 'hoa', 'san', 'pham', 'combo', 'quet', 'chot'],
+    phrases: ['pos', 'ban hang', 'tao don', 'quet ma', 'ma vach', 'in hoa don', 'k80', 'gio hang', 'san pham moi', 'them san pham', 'dinh luong', 'combo'],
+    tokens: ['pos', 'ban', 'don', 'gio', 'hang', 'in', 'hoa', 'san', 'pham', 'combo', 'quet'],
     targetTab: 'pos',
     answer:
-      'Hướng dẫn thao tác tại **Bán hàng (POS)**:\n' +
-      '1. **Thêm sản phẩm**: Bấm **+ Thêm sản phẩm / DV** (nhập tên, giá bán, giá vốn, đơn vị) hoặc dùng tab **Tính giá theo định lượng / Combo**.\n' +
-      '2. **Lên đơn nhanh**: Bấm vào sản phẩm hoặc quét mã vạch để thêm vào giỏ.\n' +
-      '3. **Khi đông khách**: Bấm **+ Đơn chờ** (`Đơn 1`, `Đơn 2`...) để phục vụ nhiều khách song song và chọn **Nhân viên chốt đơn** 1 chạm.\n' +
-      '4. **Thanh toán**: Chọn Tiền mặt hoặc Chuyển khoản (tự hiện VietQR động đúng số tiền) và bấm **In hóa đơn K80**.',
+      'Hướng dẫn bán hàng tại **Bán hàng (POS)**:\n' +
+      '1. Bấm **+ Thêm sản phẩm / DV** để tạo danh mục sản phẩm (hoặc dùng tab **Tính giá theo định lượng / Combo** nếu bán theo gram/kg/combo).\n' +
+      '2. Bấm chọn sản phẩm hoặc quét mã vạch để đưa vào giỏ.\n' +
+      '3. Chọn Tiền mặt hoặc Chuyển khoản (tự hiện mã VietQR đúng số tiền) và bấm **In hóa đơn K80**.',
+  },
+  {
+    id: 'supplies-expiry',
+    tabs: ['supplies'],
+    phrases: ['han su dung', 'so lo', 'can date', 'sap het han', 'kiem kho', 'hao hut'],
+    tokens: ['han', 'su', 'dung', 'lo', 'date', 'kiem', 'hao', 'hut'],
+    targetTab: 'supplies',
+    answer:
+      'Quản lý **Số lô, Hạn sử dụng & Kiểm kho** tại mục **Kho & Giá nhập**:\n' +
+      '• Khi thêm/sửa mặt hàng, bạn nhập **Số lô** và **Hạn sử dụng (HSD)** để app tự cảnh báo hàng sắp hết hạn hoặc sắp hết tồn.\n' +
+      '• Vào tab con **Kiểm kho & Hao hụt**, nhập số lượng đếm thực tế trên kệ để hệ thống tự tính chênh lệch và cân bằng lại kho.',
   },
   {
     id: 'supplies',
     tabs: ['supplies'],
-    phrases: ['kho', 'gia nhap', 'them mat hang', 'ton kho', 'han su dung', 'so lo', 'kiem kho', 'hao hut', 'chi phi nhap', 'ghi chi', 'sap het'],
-    tokens: ['kho', 'mat', 'hang', 'nhap', 'ton', 'lo', 'han', 'su', 'dung', 'kiem', 'hao', 'hut', 'chi', 'phi'],
+    phrases: ['kho', 'gia nhap', 'them mat hang', 'ton kho', 'chi phi nhap', 'ghi chi', 'sap het', 'nhap hang'],
+    tokens: ['kho', 'mat', 'hang', 'nhap', 'ton', 'chi', 'phi'],
     targetTab: 'supplies',
     answer:
-      'Hướng dẫn quản lý **Kho & Giá nhập**:\n' +
-      '• **Thêm hàng hóa**: Bấm **Thêm mặt hàng**, nhập tên, đơn vị tính, tồn kho, giá nhập, số lô & **Hạn sử dụng (HSD)**.\n' +
-      '• **Tự động trừ kho**: Khi chốt đơn ở POS, tồn kho tự động trừ.\n' +
-      '• **Kiểm kho & Hao hụt**: Vào tab con **Kiểm kho & Hao hụt**, nhập số lượng đếm thực tế để hệ thống tự tính chênh lệch và cân bằng kho.\n' +
-      '• **Chi phí nhập hàng**: Bấm **Ghi chi nhập hàng** để lưu tiền nhập hàng/vận hành vào báo cáo lãi lỗ.',
+      'Hướng dẫn mục **Kho & Giá nhập**:\n' +
+      '• Bấm **Thêm mặt hàng** để nhập tên hàng, đơn vị tính, tồn kho, giá nhập, số lô & HSD.\n' +
+      '• Mỗi khi bán ở POS, kho tự động trừ.\n' +
+      '• Bấm **Ghi chi nhập hàng** để lưu chi phí nhập hàng/vận hành vào báo cáo Lãi/Lỗ.',
   },
   {
-    id: 'shipping',
-    tabs: ['shipping'],
-    phrases: ['giao hang', 'van chuyen', 'ghtk', 'ghn', 'viettel post', 'j t', 'ship', 'cuoc', 'bom hang', 'in hang loat', 'phieu gui', 'day don', 'doi soat cod'],
-    tokens: ['giao', 'ship', 'ghtk', 'ghn', 'viettel', 'cuoc', 'bom', 'loat', 'phieu', 'gui', 'cod', 'day'],
-    targetTab: 'shipping',
-    answer:
-      'Hướng dẫn mục **Giao hàng (4 hãng vận chuyển)**:\n' +
-      '• **Kết nối hãng ship**: Nhập API Token của **GHTK, GHN, Viettel Post, J&T** trong phần cấu hình để so sánh giá cước rẻ nhất và **đẩy đơn thật** chỉ với 1 bấm.\n' +
-      '• **In hàng loạt**: Chọn nhiều đơn đã tạo và bấm **In hàng loạt phiếu gửi** (A4/K80).\n' +
-      '• **Cảnh báo bom hàng**: Tự động gắn cờ cảnh báo nếu SĐT khách từng có lịch sử hoàn đơn nhiều lần.\n' +
-      '• **Đối soát COD**: Theo dõi đối chiếu tiền thu hộ từ bên vận chuyển.',
-  },
-  {
-    id: 'customers',
+    id: 'crm',
     tabs: ['customers'],
-    phrases: ['khach hang', 'ho so khach', 'luu ho so', 'tich diem', 'phan hang', 'thanh vien', 'chuc mung', 'sinh nhat', 'cham soc khach', 'crm'],
-    tokens: ['khach', 'ho', 'so', 'luu', 'diem', 'hang', 'chuc', 'mung', 'sinh', 'nhat', 'crm'],
+    phrases: ['crm', 'khach hang', 'ho so khach', 'luu ho so', 'tich diem', 'phan hang', 'thanh vien', 'chuc mung', 'sinh nhat', 'cham soc khach'],
+    tokens: ['crm', 'khach', 'ho', 'so', 'luu', 'diem', 'hang', 'chuc', 'mung', 'sinh', 'nhat'],
     targetTab: 'customers',
     answer:
-      'Hướng dẫn mục **Khách hàng (CRM)**:\n' +
-      '• **Lưu hồ sơ tự động**: Khi lên đơn ở POS có nhập Tên & SĐT khách, app tự lưu vào danh sách **Khách hàng** (kèm lịch sử mua, tổng chi tiêu).\n' +
-      '• **Tích điểm & Phân hạng**: Tự động cộng điểm theo giá trị đơn và phân hạng **Thành viên / Bạc / Vàng / Kim Cương**.\n' +
-      '• **Chăm sóc & Chúc mừng**: Bấm nút gửi tin nhắn ưu đãi / chúc mừng sinh nhật qua Zalo/SMS ngay trên từng khách hàng.',
+      'Mục **Khách hàng (CRM)** tự động lưu & chăm sóc khách:\n' +
+      '• Khi lên đơn ở POS có nhập Tên & SĐT khách, app **tự lưu hồ sơ khách** (lịch sử mua, tổng chi tiêu).\n' +
+      '• Tự động **tích điểm & phân hạng** (Thành viên, Bạc, Vàng, Kim Cương).\n' +
+      '• Có nút gửi tin nhắn ưu đãi / chúc mừng sinh nhật qua Zalo/SMS ngay trên từng khách hàng.',
   },
   {
     id: 'erp-staff',
@@ -253,22 +277,56 @@ const KNOWLEDGE_BASE = [
     tokens: ['nhan', 'vien', 'su', 'ca', 'cham', 'cong', 'luong', 'an', 'von', 'phan', 'quyen', 'chu', 'pin'],
     targetTab: 'erp',
     answer:
-      'Hướng dẫn **Nhân sự, Ca làm việc & Ẩn giá vốn** trong mục **Mở rộng / Nhân sự**:\n' +
-      '1. Bấm **Thêm nhân viên**, chọn vai trò (có thể bật **Ẩn giá vốn & Cài đặt** để nhân viên chỉ thấy giá bán).\n' +
-      '2. Khi nhân viên vào làm việc, chọn tên nhân viên để **Vào ca** — hệ thống tự chấm công, tính giờ làm và doanh thu riêng của từng người để cuối tháng xét lương.\n' +
-      '3. Khi đang trong ca nhân viên, chủ cửa hàng bấm **Về quyền Chủ** và nhập PIN/Mật khẩu đã cài để mở lại toàn quyền.',
+      'Quản lý **Nhân sự, Ca làm việc & Ẩn giá vốn** trong mục **Mở rộng / Nhân sự**:\n' +
+      '1. Bấm **Thêm nhân viên** và có thể bật **Ẩn giá vốn & Cài đặt** để nhân viên chỉ thấy giá bán.\n' +
+      '2. Nhân viên bấm **Vào ca / Ra ca** để app tự chấm công và thống kê doanh thu từng người cho bảng lương cuối tháng.\n' +
+      '3. Để quay lại **Quyền Chủ cửa hàng**, bấm **Về quyền Chủ** và nhập PIN/Mật khẩu đã cài.',
   },
   {
     id: 'erp-invoice-debt',
     tabs: ['erp'],
-    phrases: ['hoa don dien tu', 'tt78', 'xml', 'cong no', 'no phai thu', 'no phai tra', 'chi nhanh', 'nhac lich', 'cham soc lai'],
+    phrases: ['hoa don dien tu', 'tt78', 'xml', 'cong no', 'no phai thu', 'no phai tra', 'chi nhanh', 'cham soc lai'],
     tokens: ['hoa', 'don', 'dien', 'tu', 'tt78', 'xml', 'cong', 'no', 'chi', 'nhanh'],
     targetTab: 'erp',
     answer:
       'Các tính năng nâng cao trong **Mở rộng / Nhân sự**:\n' +
-      '• **Xuất HĐĐT (TT78)**: Điền tên đơn vị & mã số thuế cửa hàng, chọn đơn hàng gần đây -> bấm **Xuất file HĐĐT** để tải bản in A4 chuẩn hoặc file XML.\n' +
-      '• **Công nợ 2 chiều**: Theo dõi khách nợ cửa hàng (Phải thu) & cửa hàng nợ nhà cung cấp (Phải trả).\n' +
-      '• **Đa chi nhánh & Chăm sóc lại**: Quản lý nhiều cơ sở và nhắc lịch khách mua lại.',
+      '• **Xuất HĐĐT (TT78)**: Nhập thông tin & mã số thuế cửa hàng, chọn đơn gần đây -> bấm **Xuất file HĐĐT** để tải bản in A4 chuẩn hoặc file XML.\n' +
+      '• **Công nợ 2 chiều**: Theo dõi khách nợ mình & mình nợ nhà cung cấp.\n' +
+      '• **Đa chi nhánh & Chăm sóc lại**: Quản lý nhiều cơ sở và nhắc lịch khách quay lại.',
+  },
+  {
+    id: 'overview-profit',
+    tabs: ['overview'],
+    phrases: ['lai lo', 'doanh thu', 'bao cao', 'loi nhuan', 'xuat bao cao', 'thong ke', 'tong quan', 'excel', 'csv'],
+    tokens: ['lai', 'lo', 'bao', 'cao', 'doanh', 'thu', 'loi', 'nhuan', 'xuat', 'thong', 'ke'],
+    targetTab: 'overview',
+    answer:
+      'Xem **Lãi/Lỗ & Báo cáo** tại mục **Tổng quan**:\n' +
+      '• App tự động lấy **Doanh thu** trừ **Giá vốn** và **Chi phí nhập hàng/vận hành** để ra **Lợi nhuận ròng**.\n' +
+      '• Có bộ lọc ngày cụ thể và nút **Xuất báo cáo / Sao lưu JSON** để tải dữ liệu về máy.',
+  },
+  {
+    id: 'offline-backup',
+    tabs: ['overview', 'pos'],
+    phrases: ['offline', 'mat mang', 'khong co mang', 'internet', 'dong bo', 'mat du lieu', 'sao luu'],
+    tokens: ['offline', 'mang', 'internet', 'dong', 'bo', 'backup', 'sao', 'luu'],
+    targetTab: 'overview',
+    answer:
+      'App hỗ trợ **Bán hàng Offline & Sao lưu đám mây**:\n' +
+      '• **Khi mất mạng**: Vẫn bán hàng và tạo đơn ở POS bình thường; đơn được lưu tạm trên máy và **tự động đồng bộ** khi có Internet trở lại.\n' +
+      '• **Sao lưu**: Toàn bộ tài khoản, sản phẩm, đơn hàng được lưu trên cơ sở dữ liệu đám mây PostgreSQL, không bị mất khi cập nhật.',
+  },
+  {
+    id: 'mobile-install',
+    tabs: ['overview'],
+    phrases: ['dien thoai', 'cai ra man hinh', 'iphone', 'ios', 'android', 'pwa', 'tai app'],
+    tokens: ['dien', 'thoai', 'man', 'hinh', 'cai'],
+    targetTab: null,
+    answer:
+      'App dùng mượt trên **cả Máy tính lẫn Điện thoại**:\n' +
+      '• Trên **iPhone (Safari)**: Bấm nút **Chia sẻ (Share)** -> **Thêm vào MH chính**.\n' +
+      '• Trên **Android (Chrome)**: Bấm menu **⋮** -> **Cài đặt ứng dụng / Thêm vào màn hình chính**.\n' +
+      'Sau đó app sẽ mở toàn màn hình như ứng dụng riêng!',
   },
   {
     id: 'pricing-upgrade',
@@ -278,22 +336,23 @@ const KNOWLEDGE_BASE = [
     targetTab: null,
     answer:
       'Bảng giá phần mềm **Quản lý bán hàng thông minh**:\n' +
-      '• **Dùng thử Pro**: Miễn phí 14 ngày đầu đầy đủ tính năng.\n' +
+      '• **Dùng thử Pro**: Miễn phí 14 ngày đầu.\n' +
       '• **Gói Cơ Bản**: **99.000đ/tháng** (POS, Kho Lô/HSD, VietQR, Đọc tin CK, CRM).\n' +
       '• **Gói Pro (Toàn năng)**: **199.000đ/tháng** (Thêm Nhân sự, 4 hãng ship, Đa chi nhánh, HĐĐT TT78).\n' +
       '• **Gói Pro 1 Năm**: **1.990.000đ/năm** (tặng 2 tháng miễn phí).\n' +
-      'Khi chuyển khoản VietQR đúng nội dung `HVDG <MÃ SHOP>`, hệ thống tự động gia hạn gói ngay!',
+      'Chuyển khoản VietQR đúng cú pháp `HVDG <MÃ SHOP>` là hệ thống tự gia hạn ngay!',
   },
 ];
 
-function resolveBotAnswer(question, activeTab) {
+function resolveBotAnswer(question, activeTab, lastBotTopicId = null) {
   const rawNorm = normalizeText(question);
   const expanded = expandSlang(rawNorm);
   if (!expanded) return null;
 
-  // 1. Security guardrail: do not assist with bypassing security, passwords, PIN, or internal secrets
+  // 1. Security guardrail
   if (SECURITY_RESTRICTED_PATTERNS.some((p) => expanded.includes(p))) {
     return {
+      topicId: 'security',
       text:
         'Vì lý do **an toàn và bảo mật cho cửa hàng**, trợ lý AI không hỗ trợ giải đáp, cung cấp hay can thiệp vào mật khẩu, mã PIN bảo mật, khóa bí mật hoặc quyền quản trị hệ thống.\n' +
         'Nếu bạn cần thao tác bảo mật hợp lệ, vui lòng thực hiện trực tiếp trong mục **Cài đặt** bằng tài khoản chủ cửa hàng.',
@@ -301,16 +360,33 @@ function resolveBotAnswer(question, activeTab) {
     };
   }
 
+  // 2. Greeting
   if (/^(chao|hi|hello|alo|xin chao|hey)(\s|$)/.test(expanded)) {
     return {
+      topicId: null,
       text:
         `Xin chào! Mình là **Trợ lý Robot AI** của app **Quản lý bán hàng thông minh** 🤖✨\n` +
-        `Bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}**. Bạn muốn hỏi cách điền thông tin, cài đặt hay cách dùng tính năng nào cứ nhắn tự nhiên nhé!`,
+        `Bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}**. Bạn muốn hỏi cách điền thông tin, cài đặt hay thuật ngữ nào (VD: *COD là sao*, *đọc tn tự động*, *sửa logo*...) cứ nhắn mình nhé!`,
       targetTab: null,
     };
   }
 
-  // Handle generic "mục này dùng sao / điền gì" questions using activeTab context
+  // 3. Follow-up ("cụ thể hơn / chi tiết hơn / làm thế nào") referencing previous bot topic
+  if (
+    lastBotTopicId &&
+    /^(cu the hon|chi tiet hon|lam sao|lam the nao|o dau|muc nao|huong dan them)/.test(expanded)
+  ) {
+    const prev = KNOWLEDGE_BASE.find((e) => e.id === lastBotTopicId);
+    if (prev) {
+      return {
+        topicId: prev.id,
+        text: `Hướng dẫn chi tiết hơn cho phần bạn vừa hỏi:\n\n${prev.answer}`,
+        targetTab: prev.targetTab,
+      };
+    }
+  }
+
+  // 4. Generic "mục này dùng sao / điền gì" based on activeTab
   const isContextOnlyQuestion =
     /(muc nay|cai nay|o day|trang nay|phan nay).*(lam gi|dung sao|dung nhu the nao|dien gi|cai nhu nao|cai dat)/.test(expanded) ||
     /^(dung sao|dien gi|cai sao|lam sao dung)$/.test(expanded);
@@ -318,7 +394,7 @@ function resolveBotAnswer(question, activeTab) {
   if (isContextOnlyQuestion) {
     const tabEntry = KNOWLEDGE_BASE.find((e) => e.tabs.includes(activeTab));
     if (tabEntry) {
-      return { text: tabEntry.answer, targetTab: tabEntry.targetTab };
+      return { topicId: tabEntry.id, text: tabEntry.answer, targetTab: tabEntry.targetTab };
     }
   }
 
@@ -329,15 +405,17 @@ function resolveBotAnswer(question, activeTab) {
 
   for (const entry of KNOWLEDGE_BASE) {
     let score = 0;
+    let phraseHits = 0;
 
-    // Phrase match (strongest signal)
     for (const phrase of entry.phrases) {
-      if (expanded.includes(phrase)) {
-        score += phrase.includes(' ') ? 8 : 5;
+      const isSingleWord = !phrase.includes(' ');
+      const matched = isSingleWord ? inputWords.has(phrase) : expanded.includes(phrase);
+      if (matched) {
+        phraseHits += 1;
+        score += isSingleWord ? 6 : 9;
       }
     }
 
-    // Token match (whole-word only so short tokens like 'han' don't match 'thang')
     let tokenHits = 0;
     for (const tok of entry.tokens) {
       if (inputWords.has(tok)) {
@@ -346,37 +424,38 @@ function resolveBotAnswer(question, activeTab) {
       }
     }
 
-    // Boost if user is currently on this tab and matched at least something
     if (score > 0 && entry.tabs.includes(activeTab)) {
       score += 2;
     }
 
-    // Require either a phrase match or at least 2 meaningful token hits
-    if ((score >= 5 || tokenHits >= 2) && score > bestScore) {
+    // Match if at least 1 strong phrase/domain keyword OR 2+ meaningful tokens
+    if ((phraseHits >= 1 || tokenHits >= 2) && score > bestScore) {
       bestScore = score;
       best = entry;
     }
   }
 
   if (best) {
-    return { text: best.answer, targetTab: best.targetTab };
+    return { topicId: best.id, text: best.answer, targetTab: best.targetTab };
   }
 
-  // Fallback contextual hint based on active tab + general guidance
+  // 5. Fallback contextual hint based on active tab
   const currentTabHint = KNOWLEDGE_BASE.find((e) => e.tabs.includes(activeTab));
   if (currentTabHint) {
     return {
+      topicId: currentTabHint.id,
       text:
-        `Mình chưa rõ hẳn ý câu *"${question}"*, nhưng bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}** nên mình gửi nhanh hướng dẫn mục này cho bạn:\n\n` +
+        `Mình chưa nhận ra từ khóa cụ thể trong câu *"${question}"*, nhưng bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}** nên mình gửi nhanh hướng dẫn mục này:\n\n` +
         currentTabHint.answer,
       targetTab: currentTabHint.targetTab,
     };
   }
 
   return {
+    topicId: null,
     text:
       `Mình đã nhận câu hỏi: *"${question}"* 🤖\n` +
-      `Bạn có thể hỏi tự nhiên như: *"sửa tên & logo ở đâu"*, *"ngân hàng điền gì"*, *"đọc tin tự động là sao"*, *"cách thêm hàng vào kho"*, *"tạo đơn bán hàng"*, *"xuất hóa đơn"* hoặc bấm vào gợi ý bên dưới nhé!`,
+      `Bạn có thể hỏi tự nhiên như: *"COD là sao"*, *"sửa tên & logo ở đâu"*, *"ngân hàng điền gì"*, *"đọc tin tự động là sao"*, *"thêm hàng vào kho"*, *"xuất hóa đơn"* hoặc bấm gợi ý bên dưới nhé!`,
     targetTab: null,
   };
 }
@@ -424,9 +503,10 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
     {
       id: 'welcome',
       role: 'bot',
+      topicId: null,
       text:
         'Chào bạn! Mình là **Trợ lý AI** 🤖\n' +
-        'Thắc mắc mục này điền gì, cài đặt ra sao hay cách sửa giao diện, cứ nhắn tự nhiên để mình hướng dẫn từng bước nhé!',
+        'Thắc mắc mục này điền gì, cài đặt ra sao hay thuật ngữ nào (COD, VietQR, TT78...), cứ nhắn tự nhiên để mình giải đáp ngay nhé!',
       targetTab: null,
     },
   ]);
@@ -476,11 +556,12 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
   const askBot = (text) => {
     const q = String(text || '').trim();
     if (!q) return;
-    const reply = resolveBotAnswer(q, activeTab);
+    const lastBot = [...messages].reverse().find((m) => m.role === 'bot');
+    const reply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null);
     setMessages((prev) => [
       ...prev,
       { id: `u_${Date.now()}`, role: 'user', text: q },
-      { id: `b_${Date.now() + 1}`, role: 'bot', text: reply.text, targetTab: reply.targetTab },
+      { id: `b_${Date.now() + 1}`, role: 'bot', topicId: reply.topicId, text: reply.text, targetTab: reply.targetTab },
     ]);
     setInput('');
   };
@@ -495,6 +576,7 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
       {
         id: `welcome_${Date.now()}`,
         role: 'bot',
+        topicId: null,
         text:
           `Mình sẵn sàng hỗ trợ lại từ đầu! 🤖\nBạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}**, hãy chọn gợi ý hoặc gõ câu hỏi bên dưới nhé.`,
         targetTab: null,
