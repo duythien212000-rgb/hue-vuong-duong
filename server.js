@@ -779,6 +779,44 @@ app.post('/api/shipping/quote', async (req, res) => {
       }
     }
 
+    if (tokens.vtpToken && tokens.vtpSenderProvinceId && tokens.vtpReceiverProvinceId) {
+      try {
+        const r = await fetch('https://partner.viettelpost.vn/v2/order/getPriceAll', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Token: tokens.vtpToken.trim(),
+          },
+          body: JSON.stringify({
+            SENDER_PROVINCE: Number(tokens.vtpSenderProvinceId),
+            SENDER_DISTRICT: Number(tokens.vtpSenderDistrictId || 1),
+            RECEIVER_PROVINCE: Number(tokens.vtpReceiverProvinceId),
+            RECEIVER_DISTRICT: Number(tokens.vtpReceiverDistrictId || 1),
+            PRODUCT_TYPE: 'HH',
+            PRODUCT_WEIGHT: Math.max(100, Number(weightGram) || 500),
+            PRODUCT_PRICE: Math.max(0, Number(codAmount) || 0),
+            MONEY_COLLECTION: Math.max(0, Number(codAmount) || 0),
+            TYPE: 1,
+          }),
+        });
+        const data = await r.json();
+        const first = Array.isArray(data) ? data[0] : Array.isArray(data?.data) ? data.data[0] : null;
+        if (first?.GIA_CUOC) {
+          liveQuotes.push({
+            id: 'VTP',
+            name: 'Viettel Post (Thật)',
+            fee: Math.round(Number(first.GIA_CUOC)),
+            eta: first.THOI_GIAN || '2–3 ngày',
+            live: true,
+          });
+        } else {
+          errors.VTP = data?.message || 'Không lấy được cước Viettel Post';
+        }
+      } catch (e) {
+        errors.VTP = e.message;
+      }
+    }
+
     return res.json({ ok: true, liveQuotes, errors });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
@@ -830,12 +868,122 @@ app.post('/api/shipping/push-order', async (req, res) => {
 
     if (carrier === 'GHN') {
       if (!tokens.ghnToken || !tokens.ghnShopId) {
-        return res.status(400).json({ ok: false, error: 'Chưa nhập Token và ShopId GHN trong Kết nối Hãng ship.' });
+        return res.status(400).json({ ok: false, error: 'Chưa nhập Token và ShopId GHN trong Liên kết Hãng ship.' });
       }
-      return res.status(400).json({
-        ok: false,
-        error: 'Để đẩy đơn GHN cần chọn Mã Quận/Phường GHN (to_district_id, to_ward_code). Hiện GHTK hỗ trợ đẩy đơn trực tiếp bằng tên Tỉnh/Quận.',
+      if (!tokens.ghnToDistrictId || !tokens.ghnToWardCode) {
+        return res.status(400).json({ ok: false, error: 'Vui lòng nhập Mã Quận GHN & Mã Phường GHN trong Liên kết Hãng ship để tạo đơn GHN.' });
+      }
+      const r = await fetch('https://online-gateway.ghn.vn/shiip/public-api/v2/shipping-order/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Token: tokens.ghnToken.trim(),
+          ShopId: String(tokens.ghnShopId).trim(),
+        },
+        body: JSON.stringify({
+          payment_type_id: 2,
+          required_note: 'CHOXEMHANGKHONGTHU',
+          to_name: shipment.customerName || 'Khách hàng',
+          to_phone: shipment.customerPhone || '',
+          to_address: shipment.address || '',
+          to_ward_code: String(tokens.ghnToWardCode).trim(),
+          to_district_id: Number(tokens.ghnToDistrictId),
+          cod_amount: Math.round(Number(shipment.codAmount) || 0),
+          content: shipment.itemsSummary || 'Thuốc thang Đông y',
+          weight: Math.max(100, Number(shipment.weightGram) || 500),
+          service_type_id: 2,
+        }),
       });
+      const data = await r.json();
+      if (data?.code === 200 && data?.data?.order_code) {
+        return res.json({ ok: true, trackingCode: data.data.order_code, carrierResponse: data });
+      }
+      return res.status(400).json({ ok: false, error: data?.message || 'GHN từ chối tạo đơn', carrierResponse: data });
+    }
+
+    if (carrier === 'VTP') {
+      if (!tokens.vtpToken) {
+        return res.status(400).json({ ok: false, error: 'Chưa nhập API Token Viettel Post trong Liên kết Hãng ship.' });
+      }
+      const r = await fetch('https://partner.viettelpost.vn/v2/order/createOrder', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Token: tokens.vtpToken.trim(),
+        },
+        body: JSON.stringify({
+          ORDER_NUMBER: shipment.trackingCode || `HVD${Date.now()}`,
+          GROUPADDRESS_ID: Number(tokens.vtpGroupAddressId || 0),
+          CUS_ID: Number(tokens.vtpCusId || 0),
+          SENDER_FULLNAME: shopName,
+          SENDER_ADDRESS: tokens.pickAddress || 'Hà Nội',
+          SENDER_PHONE: tokens.pickPhone || '0986660679',
+          RECEIVER_FULLNAME: shipment.customerName || 'Khách hàng',
+          RECEIVER_ADDRESS: shipment.address || '',
+          RECEIVER_PHONE: shipment.customerPhone || '',
+          PRODUCT_NAME: shipment.itemsSummary || 'Thuốc thang Đông y',
+          PRODUCT_QUANTITY: 1,
+          PRODUCT_WEIGHT: Math.max(100, Number(shipment.weightGram) || 500),
+          PRODUCT_PRICE: Math.round(Number(shipment.codAmount) || 100000),
+          ORDER_PAYMENT: Number(shipment.codAmount) > 0 ? 3 : 1,
+          ORDER_SERVICE: 'VCN',
+          MONEY_COLLECTION: Math.round(Number(shipment.codAmount) || 0),
+        }),
+      });
+      const data = await r.json();
+      if (data?.status === 200 && data?.data?.ORDER_NUMBER) {
+        return res.json({ ok: true, trackingCode: data.data.ORDER_NUMBER, carrierResponse: data });
+      }
+      return res.status(400).json({ ok: false, error: data?.message || 'Viettel Post từ chối tạo đơn', carrierResponse: data });
+    }
+
+    if (carrier === 'J&T') {
+      if (!tokens.jtCustomerId || !tokens.jtKey) {
+        return res.status(400).json({ ok: false, error: 'Chưa nhập Mã khách hàng & API Key J&T Express trong Liên kết Hãng ship.' });
+      }
+      const logisticsInterface = JSON.stringify({
+        eccompanyid: tokens.jtCustomerId.trim(),
+        customerid: tokens.jtCustomerId.trim(),
+        txlogisticid: shipment.trackingCode || `HVD${Date.now()}`,
+        ordertype: 1,
+        servicetype: 1,
+        sender: {
+          name: shopName,
+          mobile: tokens.pickPhone || '0986660679',
+          prov: tokens.pickProvince || 'Hà Nội',
+          city: tokens.pickDistrict || 'Cầu Giấy',
+          address: tokens.pickAddress || 'Hà Nội',
+        },
+        receiver: {
+          name: shipment.customerName || 'Khách hàng',
+          mobile: shipment.customerPhone || '',
+          prov: shipment.province || 'Hà Nội',
+          city: shipment.district || 'Hoàn Kiếm',
+          address: shipment.address || '',
+        },
+        itemsvalue: Math.round(Number(shipment.codAmount) || 0),
+        goodsvalue: Math.round(Number(shipment.codAmount) || 100000),
+        weight: ((Number(shipment.weightGram) || 500) / 1000).toFixed(2),
+        items: [{ itemname: shipment.itemsSummary || 'Thuốc thang Đông y', number: 1, itemvalue: Math.round(Number(shipment.codAmount) || 100000) }],
+      });
+      const digest = crypto.createHash('md5').update(logisticsInterface + tokens.jtKey.trim(), 'utf8').digest('base64');
+      const bodyParams = new URLSearchParams({
+        logistics_interface: logisticsInterface,
+        data_digest: digest,
+        msg_type: 'ORDERCREATE',
+        eccompanyid: tokens.jtCustomerId.trim(),
+      });
+      const r = await fetch('https://api.jtexpress.vn/yuenan-interface-web/order/addOrder.do', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: bodyParams.toString(),
+      });
+      const data = await r.json();
+      const item = data?.responseitems?.[0];
+      if (item?.success === 'true' && item?.mailno) {
+        return res.json({ ok: true, trackingCode: item.mailno, carrierResponse: data });
+      }
+      return res.status(400).json({ ok: false, error: item?.reason || data?.message || 'J&T Express từ chối tạo đơn', carrierResponse: data });
     }
 
     return res.status(400).json({ ok: false, error: `Hãng ${carrier} chưa cấu hình đẩy đơn tự động.` });

@@ -52,6 +52,10 @@ export default function ShippingTab({
     ghtkToken: carrierTokens.ghtkToken || '',
     ghnToken: carrierTokens.ghnToken || '',
     ghnShopId: carrierTokens.ghnShopId || '',
+    vtpToken: carrierTokens.vtpToken || '',
+    vtpGroupAddressId: carrierTokens.vtpGroupAddressId || '',
+    jtCustomerId: carrierTokens.jtCustomerId || '',
+    jtKey: carrierTokens.jtKey || '',
     pickProvince: carrierTokens.pickProvince || 'Hà Nội',
     pickDistrict: carrierTokens.pickDistrict || 'Quận Cầu Giấy',
     pickAddress: carrierTokens.pickAddress || '',
@@ -81,7 +85,17 @@ export default function ShippingTab({
     }).sort((a, b) => a.fee - b.fee);
   }, [form.weightGram, form.zone, liveQuotes]);
 
-  const hasAnyCarrier = Boolean(carrierTokens.ghtkToken || carrierTokens.ghnToken);
+  const hasAnyCarrier = Boolean(
+    carrierTokens.ghtkToken || carrierTokens.ghnToken || carrierTokens.vtpToken || carrierTokens.jtCustomerId
+  );
+
+  const isCarrierConnected = (carrier) => {
+    if (carrier === 'GHTK') return Boolean(carrierTokens.ghtkToken);
+    if (carrier === 'GHN') return Boolean(carrierTokens.ghnToken && carrierTokens.ghnShopId);
+    if (carrier === 'VTP') return Boolean(carrierTokens.vtpToken);
+    if (carrier === 'J&T') return Boolean(carrierTokens.jtCustomerId && carrierTokens.jtKey);
+    return false;
+  };
 
   const handleFetchLiveQuotes = async () => {
     setQuoteLoading(true);
@@ -225,6 +239,10 @@ export default function ShippingTab({
                 ghtkToken: carrierTokens.ghtkToken || '',
                 ghnToken: carrierTokens.ghnToken || '',
                 ghnShopId: carrierTokens.ghnShopId || '',
+                vtpToken: carrierTokens.vtpToken || '',
+                vtpGroupAddressId: carrierTokens.vtpGroupAddressId || '',
+                jtCustomerId: carrierTokens.jtCustomerId || '',
+                jtKey: carrierTokens.jtKey || '',
                 pickProvince: carrierTokens.pickProvince || 'Hà Nội',
                 pickDistrict: carrierTokens.pickDistrict || 'Quận Cầu Giấy',
                 pickAddress: carrierTokens.pickAddress || '',
@@ -336,14 +354,14 @@ export default function ShippingTab({
                   </div>
 
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {!s.pushedToCarrier && s.carrier === 'GHTK' && carrierTokens.ghtkToken && (
+                    {!s.pushedToCarrier && isCarrierConnected(s.carrier) && (
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         disabled={pushingId === s.id}
                         onClick={() => handlePushToCarrier(s)}
                       >
-                        <Send size={13} /> {pushingId === s.id ? 'Đang đẩy...' : 'Đẩy sang GHTK'}
+                        <Send size={13} /> {pushingId === s.id ? 'Đang đẩy...' : `Đẩy sang ${s.carrier}`}
                       </button>
                     )}
                     <select
@@ -566,7 +584,7 @@ export default function ShippingTab({
             </div>
             <form onSubmit={handleSaveCarrierTokens}>
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 10 }}>
-                Dán API Token từ tài khoản shop của bạn để lấy cước thật và đẩy vận đơn trực tiếp sang GHTK / GHN.
+                Dán API Token từ tài khoản shop của bạn để lấy cước thật và đẩy vận đơn trực tiếp sang cả 4 hãng: <strong>GHTK, GHN, Viettel Post, J&amp;T Express</strong>.
               </div>
               <div className="form-group">
                 <label className="form-label">API Token GHTK (Giao Hàng Tiết Kiệm)</label>
@@ -580,6 +598,26 @@ export default function ShippingTab({
                 <div className="form-group">
                   <label className="form-label">Shop ID GHN</label>
                   <input className="form-input" placeholder="VD: 123456" value={tokenForm.ghnShopId} onChange={(e) => setTokenForm({ ...tokenForm, ghnShopId: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">API Token Viettel Post</label>
+                  <input className="form-input" placeholder="Token từ partner.viettelpost.vn" value={tokenForm.vtpToken} onChange={(e) => setTokenForm({ ...tokenForm, vtpToken: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">GroupAddress ID (VTP)</label>
+                  <input className="form-input" placeholder="Mã kho Viettel Post" value={tokenForm.vtpGroupAddressId} onChange={(e) => setTokenForm({ ...tokenForm, vtpGroupAddressId: e.target.value })} />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Customer ID (J&amp;T Express)</label>
+                  <input className="form-input" placeholder="Mã KH J&T" value={tokenForm.jtCustomerId} onChange={(e) => setTokenForm({ ...tokenForm, jtCustomerId: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">API Key (J&amp;T Express)</label>
+                  <input className="form-input" placeholder="Key ký MD5 J&T" value={tokenForm.jtKey} onChange={(e) => setTokenForm({ ...tokenForm, jtKey: e.target.value })} />
                 </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
