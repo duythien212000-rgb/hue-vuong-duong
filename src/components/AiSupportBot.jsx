@@ -278,6 +278,7 @@ function renderFormattedText(text) {
 export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [mobileBottomOffset, setMobileBottomOffset] = useState(null);
   const [messages, setMessages] = useState(() => [
     {
       id: 'welcome',
@@ -300,6 +301,36 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [open, messages]);
+
+  useEffect(() => {
+    const updateOffset = () => {
+      if (typeof window === 'undefined' || window.innerWidth >= 900) {
+        setMobileBottomOffset(null);
+        return;
+      }
+      const nav = document.querySelector('.mobile-bottom-nav');
+      if (nav) {
+        const rect = nav.getBoundingClientRect();
+        if (rect.height > 0) {
+          setMobileBottomOffset(`${Math.ceil(rect.height) + 12}px`);
+          return;
+        }
+      }
+      setMobileBottomOffset(null);
+    };
+    updateOffset();
+    window.addEventListener('resize', updateOffset);
+    const navEl = typeof document !== 'undefined' ? document.querySelector('.mobile-bottom-nav') : null;
+    let ro = null;
+    if (navEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(updateOffset);
+      ro.observe(navEl);
+    }
+    return () => {
+      window.removeEventListener('resize', updateOffset);
+      if (ro) ro.disconnect();
+    };
+  }, [activeTab]);
 
   const askBot = (text) => {
     const q = String(text || '').trim();
@@ -333,7 +364,12 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
   return (
     <>
       {open && (
-        <div className="ai-bot-window" role="dialog" aria-label="Trợ lý AI hỗ trợ khách hàng">
+        <div
+          className="ai-bot-window"
+          style={mobileBottomOffset ? { bottom: mobileBottomOffset, maxHeight: `calc(100dvh - ${mobileBottomOffset} - 20px)` } : undefined}
+          role="dialog"
+          aria-label="Trợ lý AI hỗ trợ khách hàng"
+        >
           <div className="ai-bot-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <div className="ai-bot-avatar-badge">
@@ -422,6 +458,7 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
         <button
           type="button"
           className="ai-bot-launcher"
+          style={mobileBottomOffset ? { bottom: mobileBottomOffset } : undefined}
           onClick={() => setOpen(true)}
           aria-label="Mở Trợ lý AI hỗ trợ"
           title="Hỏi Trợ lý AI cách sử dụng app"
