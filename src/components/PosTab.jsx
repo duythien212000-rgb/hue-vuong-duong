@@ -36,6 +36,8 @@ export default function PosTab({
   services,
   supplies = [],
   customers = [],
+  staff = [],
+  activeStaff = null,
   onSaveService,
   onDeleteService,
   onCompleteTransfer,
@@ -43,9 +45,14 @@ export default function PosTab({
   onRequestConfirm,
 }) {
   const [posMode, setPosMode] = useState('menu'); // 'menu' | 'prescription'
+  const [orderSlots, setOrderSlots] = useState([
+    { id: 1, label: 'Đơn 1', cart: [], customerName: '', customerPhone: '', discountInput: '', sellerId: '' },
+  ]);
+  const [activeSlotId, setActiveSlotId] = useState(1);
   const [cart, setCart] = useState([]);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [sellerId, setSellerId] = useState(() => activeStaff?.id || 'owner');
   const [barcodeQuery, setBarcodeQuery] = useState('');
   const [discountInput, setDiscountInput] = useState('');
   const [showQRModal, setShowQRModal] = useState(false);
@@ -316,6 +323,59 @@ export default function PosTab({
     }
   };
 
+  const sellerOptions = useMemo(() => {
+    const checked = staff.filter((s) => s.checkedIn);
+    const list = checked.length > 0 ? checked : staff;
+    return activeStaff
+      ? list
+      : [{ id: 'owner', name: 'Chủ nhà thuốc' }, ...list];
+  }, [staff, activeStaff]);
+
+  const selectedSeller = useMemo(() => {
+    const found = sellerOptions.find((s) => s.id === sellerId);
+    if (found) return found;
+    if (activeStaff) return { id: activeStaff.id, name: activeStaff.name };
+    return sellerOptions[0] || { id: 'owner', name: 'Chủ nhà thuốc' };
+  }, [sellerOptions, sellerId, activeStaff]);
+
+  const switchOrderSlot = (nextId) => {
+    setOrderSlots((prev) =>
+      prev.map((slot) =>
+        slot.id === activeSlotId
+          ? { ...slot, cart, customerName, customerPhone, discountInput, sellerId }
+          : slot
+      )
+    );
+    const target = orderSlots.find((s) => s.id === nextId);
+    if (target) {
+      setCart(target.cart || []);
+      setCustomerName(target.customerName || '');
+      setCustomerPhone(target.customerPhone || '');
+      setDiscountInput(target.discountInput || '');
+      setSellerId(target.sellerId || activeStaff?.id || 'owner');
+      setActiveSlotId(nextId);
+    }
+  };
+
+  const addOrderSlot = () => {
+    if (orderSlots.length >= 4) return;
+    const nextId = Math.max(...orderSlots.map((s) => s.id)) + 1;
+    const updated = orderSlots.map((slot) =>
+      slot.id === activeSlotId
+        ? { ...slot, cart, customerName, customerPhone, discountInput, sellerId }
+        : slot
+    );
+    setOrderSlots([
+      ...updated,
+      { id: nextId, label: `Đơn ${nextId}`, cart: [], customerName: '', customerPhone: '', discountInput: '', sellerId: activeStaff?.id || 'owner' },
+    ]);
+    setCart([]);
+    setCustomerName('');
+    setCustomerPhone('');
+    setDiscountInput('');
+    setActiveSlotId(nextId);
+  };
+
   const submitDirectConfirm = async (e) => {
     e.preventDefault();
     const amt = parseMoney(directAmt) || finalTotal;
@@ -327,6 +387,8 @@ export default function PosTab({
       transferContent: transferNote,
       bankRef: directRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
       source: 'manual',
+      staffId: selectedSeller.id,
+      staffName: selectedSeller.name,
       deductItems: buildDeductItems(),
     });
     if (ok !== false) {
@@ -347,6 +409,8 @@ export default function PosTab({
       transferContent: transferNote,
       bankRef: qrRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
       source: 'manual',
+      staffId: selectedSeller.id,
+      staffName: selectedSeller.name,
       deductItems: buildDeductItems(),
     });
     if (ok !== false) {
@@ -918,6 +982,54 @@ export default function PosTab({
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          <div className="chip-row" style={{ marginBottom: 10, alignItems: 'center' }}>
+            {orderSlots.map((slot) => {
+              const count = slot.id === activeSlotId ? cart.length : (slot.cart?.length || 0);
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  className={`chip ${activeSlotId === slot.id ? 'active' : ''}`}
+                  style={{ padding: '4px 10px', fontSize: 12 }}
+                  onClick={() => switchOrderSlot(slot.id)}
+                >
+                  {slot.label} {count > 0 ? `(${count})` : ''}
+                </button>
+              );
+            })}
+            {orderSlots.length < 4 && (
+              <button
+                type="button"
+                className="chip"
+                style={{ padding: '4px 10px', fontSize: 12, borderStyle: 'dashed' }}
+                onClick={addOrderSlot}
+              >
+                + Đơn chờ
+              </button>
+            )}
+          </div>
+
+          {staff.length > 0 && (
+            <div style={{ marginBottom: 10 }}>
+              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)', marginBottom: 4 }}>
+                Nhân viên chốt đơn (1 chạm khi đông khách):
+              </div>
+              <div className="chip-row" style={{ paddingBottom: 2 }}>
+                {sellerOptions.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={`chip ${selectedSeller.id === s.id ? 'active' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => setSellerId(s.id)}
+                  >
+                    {s.name}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

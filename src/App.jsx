@@ -711,8 +711,8 @@ export default function App() {
     const { deductItems, ...rawCleanOrder } = order;
     const cleanOrder = {
       ...rawCleanOrder,
-      staffId: activeStaff?.id || 'owner',
-      staffName: activeStaff?.name || (u.displayName || 'Chủ nhà thuốc'),
+      staffId: rawCleanOrder.staffId || activeStaff?.id || 'owner',
+      staffName: rawCleanOrder.staffName || activeStaff?.name || (u.displayName || 'Chủ nhà thuốc'),
     };
     const item = {
       id: `demo-tr-${Date.now()}`,
@@ -2529,6 +2529,8 @@ export default function App() {
             services={services}
             supplies={supplies}
             customers={customers}
+            staff={staff}
+            activeStaff={activeStaff}
             onSaveService={handleSaveService}
             onDeleteService={handleDeleteService}
             onCompleteTransfer={handleCompleteTransfer}
