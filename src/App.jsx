@@ -68,6 +68,7 @@ import {
   compressImageFile,
   formatDots,
   formatMoneyInputValue,
+  formatVND,
   getSavedThemeId,
   getVietQRUrl,
   hasSecurityPin,
