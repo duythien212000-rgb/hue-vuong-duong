@@ -707,7 +707,12 @@ export default function App() {
   const handleCompleteTransfer = async (order) => {
     const u = await ensureSignedIn();
     if (!u) return false;
-    const { deductItems, ...cleanOrder } = order;
+    const { deductItems, ...rawCleanOrder } = order;
+    const cleanOrder = {
+      ...rawCleanOrder,
+      staffId: activeStaff?.id || 'owner',
+      staffName: activeStaff?.name || (u.displayName || 'Chủ nhà thuốc'),
+    };
     const item = {
       id: `demo-tr-${Date.now()}`,
       ownerId: u.uid,
@@ -893,6 +898,8 @@ export default function App() {
       serviceName: transferForm.serviceName.trim() || 'Thuốc thang Đông y',
       transferContent: transferForm.transferContent.trim() || 'KHACH CHUYEN KHOAN HUE VUONG DUONG',
       bankRef: transferForm.bankRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
+      staffId: activeStaff?.id || 'owner',
+      staffName: activeStaff?.name || (u.displayName || 'Chủ nhà thuốc'),
     };
     try {
       if (!isFirebaseConfigured) {
@@ -2383,37 +2390,47 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
-        {activeStaff && (
-          <div
-            className="card"
-            style={{
-              marginBottom: 14,
-              background: '#FEF3C7',
-              borderColor: '#F59E0B',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 10,
-              fontSize: 13,
-            }}
-          >
-            <span style={{ color: '#92400E', fontWeight: 600 }}>
-              Đang ở ca làm việc: <strong>{activeStaff.name}</strong> {hideCost ? '• Đã ẩn Giá vốn nhập & Cài đặt bảo mật' : ''}
-            </span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => {
-                setOwnerUnlockPass('');
-                setOwnerUnlockErr('');
-                setOwnerUnlockModal(true);
+        {activeStaff && (() => {
+          const myOrders = transfers.filter((t) => t.staffId === activeStaff.id);
+          const myRev = myOrders.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const myCusts = new Set(myOrders.map((t) => (t.customerPhone || t.customerName || '').trim().toLowerCase()).filter(Boolean)).size;
+          return (
+            <div
+              className="card"
+              style={{
+                marginBottom: 14,
+                background: '#FEF3C7',
+                borderColor: '#F59E0B',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                fontSize: 13,
               }}
             >
-              <ShieldCheck size={14} /> Về quyền Chủ (Cần mật khẩu)
-            </button>
-          </div>
-        )}
+              <div>
+                <div style={{ color: '#92400E', fontWeight: 700 }}>
+                  Ca của <strong>{activeStaff.name}</strong> {hideCost ? '• Đã ẩn Giá vốn nhập & Cài đặt' : ''}
+                </div>
+                <div style={{ color: '#78350F', fontSize: 12.5, marginTop: 2 }}>
+                  Thành tích của bạn: <strong>{myOrders.length} đơn</strong> • <strong>{myCusts} khách hàng</strong> • Doanh thu: <strong>{formatVND(myRev)}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  setOwnerUnlockPass('');
+                  setOwnerUnlockErr('');
+                  setOwnerUnlockModal(true);
+                }}
+              >
+                <ShieldCheck size={14} /> Về quyền Chủ (Cần mật khẩu)
+              </button>
+            </div>
+          );
+        })()}
         {user?.uid === 'demo-local' && (
           <div
             className="card"

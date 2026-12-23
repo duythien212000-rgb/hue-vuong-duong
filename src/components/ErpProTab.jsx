@@ -188,19 +188,43 @@ export default function ErpProTab({
     const rows = attendance.filter((a) => (a.monthKey || (a.checkInAt || '').slice(0, 7)) === attMonth);
     const map = new Map();
     for (const s of staff) {
-      map.set(s.id, { staffId: s.id, name: s.name, shifts: 0, hours: 0 });
+      map.set(s.id, { staffId: s.id, name: s.name, shifts: 0, hours: 0, orders: 0, revenue: 0, customers: new Set() });
     }
     for (const r of rows) {
-      const cur = map.get(r.staffId) || { staffId: r.staffId, name: r.staffName || 'Nhân viên', shifts: 0, hours: 0 };
+      const cur = map.get(r.staffId) || { staffId: r.staffId, name: r.staffName || 'Nhân viên', shifts: 0, hours: 0, orders: 0, revenue: 0, customers: new Set() };
       cur.shifts += 1;
       cur.hours += Number(r.hours) || 0;
       map.set(r.staffId, cur);
     }
+    for (const t of transfers) {
+      const tMonth = (t.createdAt || '').slice(0, 7);
+      if (tMonth !== attMonth) continue;
+      const sid = t.staffId || 'owner';
+      const cur = map.get(sid) || {
+        staffId: sid,
+        name: t.staffName || (sid === 'owner' ? 'Chủ nhà thuốc' : 'Nhân viên'),
+        shifts: 0,
+        hours: 0,
+        orders: 0,
+        revenue: 0,
+        customers: new Set(),
+      };
+      cur.orders += 1;
+      cur.revenue += Number(t.amount) || 0;
+      const custKey = (t.customerPhone || t.customerName || '').trim().toLowerCase();
+      if (custKey && custKey !== 'khách lẻ' && custKey !== 'khách chuyển khoản') {
+        cur.customers.add(custKey);
+      }
+      map.set(sid, cur);
+    }
+    const summary = Array.from(map.values())
+      .map((x) => ({ ...x, customerCount: x.customers.size }))
+      .sort((a, b) => b.revenue - a.revenue);
     return {
-      summary: Array.from(map.values()),
+      summary,
       logs: rows,
     };
-  }, [attendance, staff, attMonth]);
+  }, [attendance, staff, transfers, attMonth]);
 
   const handleExportAttendanceCSV = () => {
     const headers = ['Nhân viên', 'Tháng', 'Số ca', 'Tổng giờ làm'];
@@ -528,7 +552,7 @@ export default function ErpProTab({
             <div className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
-                  Bảng chấm công &amp; Xét lương tháng
+                  Bảng công &amp; So sánh Năng lực Nhân viên
                 </h3>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5 }}>
@@ -570,12 +594,22 @@ export default function ErpProTab({
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chưa có dữ liệu chấm công trong tháng {attMonth}.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {monthlyAttendance.summary.map((row) => (
-                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
-                      <strong>{row.name}</strong>
-                      <span>
-                        <strong>{row.shifts}</strong> ca • <strong>{row.hours.toFixed(1)}</strong> giờ
-                      </span>
+                  {monthlyAttendance.summary.map((row, idx) => (
+                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
+                      <div>
+                        <strong>#{idx + 1} {row.name}</strong>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {row.shifts} ca ({row.hours.toFixed(1)}h) • {row.orders} đơn • {row.customerCount} khách hàng
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(row.revenue)}</strong>
+                        {row.orders > 0 && (
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            TB: {formatVND(Math.round(row.revenue / row.orders))}/đơn
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -791,7 +825,7 @@ export default function ErpProTab({
             <div className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
-                  Bảng chấm công &amp; Xét lương tháng
+                  Bảng công &amp; So sánh Năng lực Nhân viên
                 </h3>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12.5 }}>
@@ -833,12 +867,22 @@ export default function ErpProTab({
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chưa có dữ liệu chấm công trong tháng {attMonth}.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {monthlyAttendance.summary.map((row) => (
-                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
-                      <strong>{row.name}</strong>
-                      <span>
-                        <strong>{row.shifts}</strong> ca • <strong>{row.hours.toFixed(1)}</strong> giờ
-                      </span>
+                  {monthlyAttendance.summary.map((row, idx) => (
+                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
+                      <div>
+                        <strong>#{idx + 1} {row.name}</strong>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {row.shifts} ca ({row.hours.toFixed(1)}h) • {row.orders} đơn • {row.customerCount} khách hàng
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(row.revenue)}</strong>
+                        {row.orders > 0 && (
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            TB: {formatVND(Math.round(row.revenue / row.orders))}/đơn
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
