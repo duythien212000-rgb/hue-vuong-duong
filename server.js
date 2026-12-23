@@ -164,7 +164,7 @@ function requireLocalAuth(req, res, next) {
 const app = express();
 app.use('/api/webhook/bank', express.text({ type: '*/*', limit: '1mb' }));
 app.use('/api/webhook/quick', express.text({ type: '*/*', limit: '1mb' }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {

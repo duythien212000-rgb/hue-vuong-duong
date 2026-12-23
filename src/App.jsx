@@ -1339,19 +1339,24 @@ export default function App() {
 
   const handleSaveSettings = async (newSettings) => {
     const u = await ensureSignedIn();
-    if (!u) return;
+    if (!u) return false;
     if (!isFirebaseConfigured) {
-      if (u.uid !== 'demo-local') {
-        const res = await localApi('/api/local/settings', 'PUT', {
-          ...newSettings,
-          webhookToken: settings.webhookToken || generateWebhookToken(),
-        });
-        setSettings((prev) => ({ ...prev, ...res.settings }));
-      } else {
-        setSettings((prev) => ({ ...prev, ...newSettings }));
+      try {
+        if (u.uid !== 'demo-local') {
+          const res = await localApi('/api/local/settings', 'PUT', {
+            ...newSettings,
+            webhookToken: settings.webhookToken || generateWebhookToken(),
+          });
+          setSettings((prev) => ({ ...prev, ...res.settings }));
+        } else {
+          setSettings((prev) => ({ ...prev, ...newSettings }));
+        }
+        showToast('Đã lưu thông tin nhà thuốc & tài khoản');
+        return true;
+      } catch (err) {
+        showToast(err?.message || 'Không lưu được cài đặt, vui lòng thử lại.', 'error');
+        return false;
       }
-      showToast('Đã lưu thông tin nhà thuốc & tài khoản');
-      return;
     }
     try {
       await setDoc(
@@ -1365,8 +1370,10 @@ export default function App() {
         { merge: true }
       );
       showToast('Đã lưu thông tin nhà thuốc & tài khoản');
+      return true;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `shops/${u.uid}`);
+      return false;
     }
   };
 

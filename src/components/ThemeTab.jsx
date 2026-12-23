@@ -4,6 +4,7 @@ import { APP_THEMES, applyTheme, compressImageFile, getSavedThemeId } from '../d
 
 export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
   const [activeTheme, setActiveTheme] = useState(() => getSavedThemeId());
+  const [saving, setSaving] = useState(false);
   const [brandForm, setBrandForm] = useState({
     shopName: settings?.shopName || '',
     slogan: settings?.slogan || '',
@@ -34,14 +35,19 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
     }
   };
 
-  const handleSaveBrand = (e) => {
+  const handleSaveBrand = async (e) => {
     e.preventDefault();
-    onSaveSettings?.({
-      ...settings,
-      shopName: brandForm.shopName.trim() || settings?.shopName,
-      slogan: brandForm.slogan.trim(),
-      customLogo: brandForm.customLogo || '',
-    });
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSaveSettings?.({
+        shopName: brandForm.shopName.trim() || settings?.shopName || 'Nhà thuốc Đông y',
+        slogan: brandForm.slogan.trim(),
+        customLogo: brandForm.customLogo || '',
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const current = APP_THEMES.find((t) => t.id === activeTheme) || APP_THEMES[0];
@@ -169,8 +175,8 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
               />
             </div>
 
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-              <Save size={16} /> Lưu Logo &amp; Slogan
+            <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={saving}>
+              <Save size={16} /> {saving ? 'Đang lưu...' : 'Lưu Logo & Slogan'}
             </button>
           </form>
 
