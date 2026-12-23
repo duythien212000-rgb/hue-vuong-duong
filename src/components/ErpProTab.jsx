@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Edit3,
   FileText,
   History,
   Plus,
@@ -57,7 +58,8 @@ export default function ErpProTab({
   const [remindedIds, setRemindedIds] = useState({});
 
   // Staff form
-  const [staffForm, setStaffForm] = useState({ name: '', role: 'pharmacist', commissionPct: '5', pin: '1234' });
+  const [editingStaffId, setEditingStaffId] = useState(null);
+  const [staffForm, setStaffForm] = useState({ name: '', role: 'pharmacist', pin: '1234' });
   const [pinPrompt, setPinPrompt] = useState(null);
   const [pinInput, setPinInput] = useState('');
 
@@ -130,17 +132,15 @@ export default function ErpProTab({
   const handleCreateStaff = async (e) => {
     e.preventDefault();
     if (!staffForm.name.trim()) return;
-    await onSaveStaff(null, {
+    await onSaveStaff(editingStaffId, {
       name: staffForm.name.trim(),
       role: staffForm.role,
-      commissionPct: Number(staffForm.commissionPct) || 0,
       pin: staffForm.pin.trim() || '1234',
-      checkedIn: false,
-      checkInsCount: 0,
-      lastCheckIn: '',
+      ...(editingStaffId ? {} : { checkedIn: false, checkInsCount: 0, lastCheckIn: '' }),
     });
-    await onAddAuditLog?.(`Thêm nhân viên ${staffForm.name.trim()} (${staffForm.role})`);
-    setStaffForm({ name: '', role: 'pharmacist', commissionPct: '5', pin: '1234' });
+    await onAddAuditLog?.(`${editingStaffId ? 'Cập nhật' : 'Thêm'} nhân viên ${staffForm.name.trim()} (${staffForm.role})`);
+    setEditingStaffId(null);
+    setStaffForm({ name: '', role: 'pharmacist', pin: '1234' });
   };
 
   const handleToggleCheckIn = async (st) => {
@@ -284,7 +284,7 @@ export default function ErpProTab({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div className="card">
               <h3 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Users size={18} color="var(--brand-primary)" /> Thêm Nhân viên &amp; Phân quyền
+                <Users size={18} color="var(--brand-primary)" /> {editingStaffId ? 'Chỉnh sửa Nhân viên & Phân quyền' : 'Thêm Nhân viên & Phân quyền'}
               </h3>
               <form onSubmit={handleCreateStaff} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                 <div>
@@ -300,22 +300,32 @@ export default function ErpProTab({
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>% Hoa hồng</label>
-                  <input type="number" className="form-input" placeholder="VD: 5" value={staffForm.commissionPct} onChange={(e) => setStaffForm({ ...staffForm, commissionPct: e.target.value })} />
-                </div>
-                <div>
                   <label style={{ fontSize: 11.5, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>Mã PIN vào ca (4 số)</label>
                   <input className="form-input" placeholder="VD: 1234" maxLength={6} value={staffForm.pin} onChange={(e) => setStaffForm({ ...staffForm, pin: e.target.value })} />
                 </div>
-                <button type="submit" className="btn btn-primary btn-sm" style={{ gridColumn: '1 / -1' }}>
-                  <Plus size={15} /> Thêm nhân viên
-                </button>
+                <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8 }}>
+                  <button type="submit" className="btn btn-primary btn-sm" style={{ flex: 1 }}>
+                    <Plus size={15} /> {editingStaffId ? 'Lưu chỉnh sửa' : 'Thêm nhân viên'}
+                  </button>
+                  {editingStaffId && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => {
+                        setEditingStaffId(null);
+                        setStaffForm({ name: '', role: 'pharmacist', pin: '1234' });
+                      }}
+                    >
+                      Hủy sửa
+                    </button>
+                  )}
+                </div>
               </form>
             </div>
 
             <div className="card">
               <h3 style={{ margin: '0 0 10px', fontSize: 15.5, fontWeight: 700 }}>
-                Chấm công, Hoa hồng &amp; Chuyển ca
+                Chấm công &amp; Chuyển ca
               </h3>
               {staff.length === 0 ? (
                 <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
@@ -325,13 +335,12 @@ export default function ErpProTab({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {staff.map((st) => {
                     const roleMeta = ROLE_OPTIONS.find((r) => r.id === st.role) || ROLE_OPTIONS[2];
-                    const estCommission = Math.round((totalRevenue * (Number(st.commissionPct) || 0)) / 100);
                     return (
                       <div key={st.id} style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                         <div>
                           <div style={{ fontWeight: 700 }}>{st.name} <span className="badge badge-neutral">{roleMeta.label}</span></div>
                           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                            Chấm công: <strong>{st.checkInsCount || 0} ca</strong> • Hoa hồng ({st.commissionPct || 0}%): <strong>{formatVND(estCommission)}</strong>
+                            Chấm công: <strong>{st.checkInsCount || 0} ca</strong>
                             {st.lastCheckIn && ` • Gần nhất: ${formatDateTime(st.lastCheckIn)}`}
                           </div>
                         </div>
@@ -341,6 +350,16 @@ export default function ErpProTab({
                           </button>
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSwitchRole(st)}>
                             <Shield size={14} /> Vào ca này
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              setEditingStaffId(st.id);
+                              setStaffForm({ name: st.name || '', role: st.role || 'pharmacist', pin: st.pin || '1234' });
+                            }}
+                          >
+                            <Edit3 size={14} /> Sửa
                           </button>
                           <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => onDeleteStaff(st.id)}>
                             <Trash2 size={14} />
