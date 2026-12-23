@@ -111,6 +111,43 @@ const DEFAULT_QUICK = [
   'Đọc tin tự động là sao?',
 ];
 
+const STAFF_SAFE_QUICK = [
+  'Cách tạo đơn & mã QR?',
+  'Dùng nhiều đơn chờ thế nào?',
+  'Cách tích điểm & phân hạng?',
+  'COD là sao?',
+];
+
+const STAFF_RESTRICTED_PATTERNS = [
+  'gia von',
+  'gia nhap',
+  'lai lo',
+  'loi nhuan',
+  'ma pin',
+  'pin',
+  'mat khau',
+  'quyen chu',
+  've quyen chu',
+  'an gia von',
+  'phan quyen',
+  'tao tai khoan nhan vien',
+  'them nhan vien',
+  'cai dat ngan hang',
+  'so tai khoan',
+  'webhook',
+  'secret',
+];
+
+const STAFF_RESTRICTED_TOPICS = new Set([
+  'overview-profit',
+  'vietqr-bank',
+  'bank-sync',
+  'supplies',
+  'supplies-expiry',
+  'erp-staff',
+  'pricing-upgrade',
+]);
+
 const SECURITY_RESTRICTED_PATTERNS = [
   'hack',
   'bypass',
@@ -344,10 +381,21 @@ const KNOWLEDGE_BASE = [
   },
 ];
 
-function resolveBotAnswer(question, activeTab, lastBotTopicId = null) {
+function resolveBotAnswer(question, activeTab, lastBotTopicId = null, isStaffShift = false) {
   const rawNorm = normalizeText(question);
   const expanded = expandSlang(rawNorm);
   if (!expanded) return null;
+
+  // 0. Staff shift guardrail: do not mention cost price, profit, PIN, bank settings, or owner controls
+  if (isStaffShift && STAFF_RESTRICTED_PATTERNS.some((p) => expanded.includes(p))) {
+    return {
+      topicId: 'staff-restricted',
+      text:
+        'Hiện đang trong **ca làm việc của nhân viên**, các thông tin nội bộ như giá vốn, lãi/lỗ, cài đặt ngân hàng, mã PIN hay phân quyền chủ cửa hàng được ẩn để bảo mật.\n' +
+        'Mình có thể hỗ trợ bạn cách **bán hàng (POS)**, **dùng nhiều đơn chờ**, **tạo mã QR thanh toán**, **lưu khách hàng** hoặc **đẩy đơn giao hàng** nhé!',
+      targetTab: null,
+    };
+  }
 
   // 1. Security guardrail
   if (SECURITY_RESTRICTED_PATTERNS.some((p) => expanded.includes(p))) {
@@ -404,6 +452,9 @@ function resolveBotAnswer(question, activeTab, lastBotTopicId = null) {
   let bestScore = 0;
 
   for (const entry of KNOWLEDGE_BASE) {
+    if (isStaffShift && STAFF_RESTRICTED_TOPICS.has(entry.id)) {
+      continue;
+    }
     let score = 0;
     let phraseHits = 0;
 
@@ -440,7 +491,9 @@ function resolveBotAnswer(question, activeTab, lastBotTopicId = null) {
   }
 
   // 5. Fallback contextual hint based on active tab
-  const currentTabHint = KNOWLEDGE_BASE.find((e) => e.tabs.includes(activeTab));
+  const currentTabHint = KNOWLEDGE_BASE.find(
+    (e) => e.tabs.includes(activeTab) && (!isStaffShift || !STAFF_RESTRICTED_TOPICS.has(e.id))
+  );
   if (currentTabHint) {
     return {
       topicId: currentTabHint.id,
@@ -495,7 +548,7 @@ function renderFormattedText(text) {
   });
 }
 
-export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) {
+export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, isStaffShift = false }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [mobileBottomOffset, setMobileBottomOffset] = useState(null);
@@ -512,10 +565,10 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
   ]);
   const listRef = useRef(null);
 
-  const quickQuestions = useMemo(
-    () => QUICK_BY_TAB[activeTab] || DEFAULT_QUICK,
-    [activeTab]
-  );
+  const quickQuestions = useMemo(() => {
+    if (isStaffShift) return STAFF_SAFE_QUICK;
+    return QUICK_BY_TAB[activeTab] || DEFAULT_QUICK;
+  }, [activeTab, isStaffShift]);
 
   useEffect(() => {
     if (open && listRef.current) {
@@ -557,7 +610,7 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab }) 
     const q = String(text || '').trim();
     if (!q) return;
     const lastBot = [...messages].reverse().find((m) => m.role === 'bot');
-    const reply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null);
+    const reply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null, isStaffShift);
     setMessages((prev) => [
       ...prev,
       { id: `u_${Date.now()}`, role: 'user', text: q },

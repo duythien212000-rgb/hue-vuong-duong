@@ -3596,7 +3596,7 @@ export default function App() {
         onCopy={handleCopy}
       />
 
-      <AiSupportBot activeTab={activeTab} onNavigateTab={setActiveTab} />
+      <AiSupportBot activeTab={activeTab} onNavigateTab={setActiveTab} isStaffShift={Boolean(activeStaff)} />
 
       {toast && (
         <div className="toast">
