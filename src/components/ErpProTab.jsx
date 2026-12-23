@@ -318,25 +318,140 @@ export default function ErpProTab({
     setPayAmountMap((prev) => ({ ...prev, [d.id]: '' }));
   };
 
-  const handleExportSampleEInvoice = (tr) => {
-    const payload = {
-      provider: eInvForm.provider,
-      taxCode: eInvForm.taxCode || '0109999999',
-      templateCode: eInvForm.templateCode,
-      serial: eInvForm.serial,
-      invoiceDate: new Date().toISOString(),
-      buyerName: tr?.customerName || 'Khách lẻ',
-      itemName: tr?.serviceName || 'Thuốc thang Đông y',
-      totalAmount: tr?.amount || 0,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `HDDT-${eInvForm.serial}-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onAddAuditLog?.(`Xuất nháp HĐĐT (${eInvForm.provider}) cho ${payload.buyerName}`);
+  const handleExportSampleEInvoice = (tr, mode = 'print') => {
+    const invNo = String(Math.floor(100000 + Math.random() * 900000));
+    const d = new Date(tr?.createdAt || Date.now());
+    const buyerName = tr?.customerName || 'Khách lẻ';
+    const itemName = tr?.serviceName || 'Thuốc thang Đông y';
+    const totalAmount = Number(tr?.amount) || 0;
+    const taxCode = eInvForm.taxCode || '0109999999';
+    const shopName = settings?.shopName || 'Nhà thuốc Đông y Huệ Vương Đường';
+
+    if (mode === 'xml') {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<HDon>
+  <DLHDon>
+    <TTChung>
+      <PBan>2.0.1</PBan>
+      <THDon>HÓA ĐƠN BÁN HÀNG</THDon>
+      <KHMSHDon>${eInvForm.templateCode || '1/001'}</KHMSHDon>
+      <KHHDon>${eInvForm.serial || 'C26THV'}</KHHDon>
+      <SHDon>${invNo}</SHDon>
+      <NLap>${d.toISOString().slice(0, 10)}</NLap>
+      <DVTTe>VND</DVTTe>
+      <HTTToan>Chuyển khoản</HTTToan>
+    </TTChung>
+    <NDHDon>
+      <NBan>
+        <Ten>${shopName}</Ten>
+        <MST>${taxCode}</MST>
+        <STKNHang>${settings?.accountNumber || ''}</STKNHang>
+      </NBan>
+      <NMua>
+        <Ten>${buyerName}</Ten>
+        <SDThoai>${tr?.customerPhone || ''}</SDThoai>
+      </NMua>
+      <DSHHDVu>
+        <HHDVu>
+          <STT>1</STT>
+          <THHDVu>${itemName}</THHDVu>
+          <DVTinh>Thang</DVTinh>
+          <SLuong>1</SLuong>
+          <DGia>${totalAmount}</DGia>
+          <ThTien>${totalAmount}</ThTien>
+        </HHDVu>
+      </DSHHDVu>
+      <TToan>
+        <TgTTTBSo>${totalAmount}</TgTTTBSo>
+      </TToan>
+    </NDHDon>
+  </DLHDon>
+</HDon>`;
+      const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `HDDT-${eInvForm.serial || 'C26THV'}-${invNo}.xml`;
+      a.click();
+      URL.revokeObjectURL(url);
+      onAddAuditLog?.(`Xuất XML HĐĐT (TT78) #${invNo} cho ${buyerName}`);
+      return;
+    }
+
+    const win = window.open('', '_blank', 'width=840,height=900');
+    if (!win) {
+      alert('Trình duyệt đang chặn cửa sổ bật lên. Hãy cho phép popup để xem bản in HĐĐT.');
+      return;
+    }
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>HĐĐT ${eInvForm.serial}-${invNo}</title>
+    <style>
+      body{font-family:'Times New Roman',serif;margin:24px auto;max-width:760px;color:#111;font-size:13.5px;line-height:1.45}
+      .box{border:1.5px solid #1e3a8a;padding:20px 24px}
+      .top{display:flex;justify-content:space-between;border-bottom:1.5px solid #1e3a8a;padding-bottom:10px;margin-bottom:12px}
+      .title{text-align:center;color:#1e3a8a;margin:8px 0}
+      .title h1{margin:0;font-size:20px;letter-spacing:.5px}
+      .meta{font-size:12.5px}
+      table{width:100%;border-collapse:collapse;margin:12px 0}
+      th,td{border:1px solid #334155;padding:7px 8px}
+      th{background:#eff6ff;text-align:center}
+      .signs{display:grid;grid-template-columns:1fr 1fr;margin-top:24px;text-align:center}
+      .stamp{margin-top:16px;display:inline-block;border:1.5px solid #dc2626;color:#dc2626;padding:6px 12px;font-size:12px;text-align:left;background:#fef2f2}
+      @media print{.no-print{display:none}}
+    </style></head><body>
+    <div class="no-print" style="margin-bottom:12px;display:flex;gap:8px">
+      <button onclick="window.print()" style="padding:8px 14px;background:#1e3a8a;color:#fff;border:none;border-radius:6px;cursor:pointer">In / Lưu PDF Hóa đơn chuẩn mẫu</button>
+    </div>
+    <div class="box">
+      <div class="top">
+        <div>
+          <strong style="font-size:15px;color:#1e3a8a">${shopName.toUpperCase()}</strong><br/>
+          Mã số thuế: <strong>${taxCode}</strong><br/>
+          Số tài khoản: ${settings?.accountNumber || ''} (${settings?.bankId || 'VCB'})
+        </div>
+        <div class="meta" style="text-align:right">
+          Mẫu số: <strong>${eInvForm.templateCode || '1/001'}</strong><br/>
+          Ký hiệu: <strong>${eInvForm.serial || 'C26THV'}</strong><br/>
+          Số hóa đơn: <strong style="color:#dc2626">${invNo}</strong>
+        </div>
+      </div>
+      <div class="title">
+        <h1>HÓA ĐƠN BÁN HÀNG</h1>
+        <div style="font-style:italic;font-size:12px">(Bản thể hiện của hóa đơn điện tử — Theo NĐ 123/2020/NĐ-CP &amp; TT 78/2021/TT-BTC)</div>
+        <div style="margin-top:4px">Ngày ${d.getDate()} tháng ${d.getMonth() + 1} năm ${d.getFullYear()}</div>
+      </div>
+      <div style="margin:10px 0">
+        Họ tên người mua hàng: <strong>${buyerName}</strong><br/>
+        Điện thoại: ${tr?.customerPhone || '—'} &nbsp;|&nbsp; Hình thức thanh toán: <strong>Chuyển khoản</strong>
+      </div>
+      <table>
+        <thead>
+          <tr><th style="width:42px">STT</th><th>Tên hàng hóa, dịch vụ</th><th style="width:70px">ĐVT</th><th style="width:60px">SL</th><th style="width:110px">Đơn giá</th><th style="width:120px">Thành tiền</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align:center">1</td>
+            <td>${itemName}</td>
+            <td style="text-align:center">Thang</td>
+            <td style="text-align:center">1</td>
+            <td style="text-align:right">${formatDots(totalAmount)}</td>
+            <td style="text-align:right"><strong>${formatDots(totalAmount)}</strong></td>
+          </tr>
+          <tr>
+            <td colspan="5" style="text-align:right"><strong>Tổng cộng tiền thanh toán:</strong></td>
+            <td style="text-align:right"><strong>${formatVND(totalAmount)}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="signs">
+        <div><strong>Người mua hàng</strong><br/><span style="font-size:11.5px;font-style:italic">(Ký, ghi rõ họ tên)</span></div>
+        <div>
+          <strong>Người bán hàng</strong><br/>
+          <div class="stamp">Signature Valid<br/>Ký bởi: <strong>${shopName}</strong><br/>Giải pháp: ${eInvForm.provider} • Ngày ${d.toLocaleDateString('vi-VN')}</div>
+        </div>
+      </div>
+    </div></body></html>`);
+    win.document.close();
+    onAddAuditLog?.(`Xuất bản mẫu HĐĐT #${invNo} cho ${buyerName}`);
   };
 
   return (
@@ -929,11 +1044,16 @@ export default function ErpProTab({
             <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>Xuất nhanh file HĐĐT từ đơn gần đây:</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {transfers.slice(0, 4).map((t) => (
-                <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, padding: '6px 8px', background: 'var(--bg-subtle)', borderRadius: 6 }}>
+                <div key={t.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 12.5, padding: '6px 8px', background: 'var(--bg-subtle)', borderRadius: 6 }}>
                   <span>{t.customerName || 'Khách lẻ'} — <strong>{formatVND(t.amount)}</strong></span>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExportSampleEInvoice(t)}>
-                    Xuất file HĐĐT
-                  </button>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => handleExportSampleEInvoice(t, 'print')}>
+                      Bản mẫu HĐĐT (In/PDF)
+                    </button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleExportSampleEInvoice(t, 'xml')}>
+                      XML (TT78)
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
