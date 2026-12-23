@@ -168,8 +168,8 @@ export const SERVICE_CATEGORIES = [
 ];
 
 export const EXPENSE_CATEGORIES = [
-  'Nhập dược liệu khô',
-  'Bao bì & Sắc thuốc',
+  'Nhập hàng hóa / nguyên liệu',
+  'Bao bì & Đóng gói',
   'Trang thiết bị',
   'Điện nước & Mặt bằng',
 ];

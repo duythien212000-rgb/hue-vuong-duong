@@ -235,7 +235,7 @@ export default function PosTab({
   const savePrescriptionAsTemplate = async () => {
     if (!rxName.trim() || rxSummary.sellPerThang <= 0) return;
     await onSaveService(null, {
-      name: `${rxName.trim()} (1 thang)`,
+      name: `${rxName.trim()} (1 phần)`,
       duration: `${formatDots(rxSummary.gramsPerThang)}g khô`,
       price: rxSummary.sellPerThang,
       importPrice: rxSummary.importPerThang,
@@ -663,7 +663,7 @@ export default function PosTab({
                 />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Số thang</label>
+                <label className="form-label">Số lượng / Phần</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <button
                     type="button"
@@ -817,7 +817,7 @@ export default function PosTab({
                   className={`chip ${rxPricingMode === 'herb' ? 'active' : ''}`}
                   onClick={() => setRxPricingMode('herb')}
                 >
-                  Theo giá từng vị
+                  Theo giá từng thành phần
                 </button>
                 <button
                   type="button"
@@ -870,7 +870,7 @@ export default function PosTab({
                   </div>
                 )}
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Công sắc / Đóng túi (1 thang)</label>
+                  <label className="form-label">Phí gia công / Đóng gói (1 phần)</label>
                   <input
                     className="form-input tabular-nums"
                     inputMode="numeric"
@@ -886,7 +886,7 @@ export default function PosTab({
             <div style={{ background: 'var(--brand-primary-soft)', borderRadius: 'var(--radius-md)', padding: 14 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 13 }}>
                 <div>
-                  <span style={{ color: 'var(--text-secondary)' }}>Khô / 1 thang:</span>{' '}
+                  <span style={{ color: 'var(--text-secondary)' }}>Định lượng / 1 phần:</span>{' '}
                   <strong className="tabular-nums">{formatDots(rxSummary.gramsPerThang)}g</strong>
                 </div>
                 <div>

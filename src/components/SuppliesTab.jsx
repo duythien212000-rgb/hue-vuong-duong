@@ -152,7 +152,7 @@ export default function SuppliesTab({
         <div>
           <h2 className="page-title">Kho hàng &amp; Giá nhập</h2>
           <p className="page-subtitle">
-            Quản lý giá nhập hàng hóa, tồn kho theo đơn vị/trọng lượng &amp; chi phí nhập thuốc
+            Quản lý giá nhập hàng hóa, tồn kho theo đơn vị/trọng lượng &amp; chi phí nhập hàng
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
