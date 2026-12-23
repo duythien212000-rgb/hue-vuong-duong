@@ -219,7 +219,7 @@ export default function PosTab({
       .filter((i) => i.name.trim())
       .map((i) => `${i.name.trim()} ${i.gramsPerThang}g`)
       .join(', ');
-    const itemName = `${title} (${rxSummary.thang} thang • ${formatDots(rxSummary.totalGrams)}g khô)${herbList ? ` [${herbList}]` : ''}`;
+    const itemName = `${title} (${rxSummary.thang} phần • ${formatDots(rxSummary.totalGrams)}g)${herbList ? ` [${herbList}]` : ''}`;
 
     setCart((prev) => [
       ...prev,
@@ -240,7 +240,7 @@ export default function PosTab({
       price: rxSummary.sellPerThang,
       importPrice: rxSummary.importPerThang,
       dryWeight: rxSummary.gramsPerThang,
-      category: 'Thuốc thang',
+      category: 'Combo / Định lượng',
       ingredients: rxItems
         .filter((i) => i.name.trim())
         .map((i) => ({
@@ -547,7 +547,7 @@ export default function PosTab({
       editingService === 'new' ? null : editingService,
       {
         name: srvForm.name.trim(),
-        duration: srvForm.duration.trim() || '1 thang',
+        duration: srvForm.duration.trim() || '1 phần',
         price,
         importPrice: parseMoney(srvForm.importPrice),
         dryWeight: Number(srvForm.dryWeight) || 0,
@@ -797,9 +797,9 @@ export default function PosTab({
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)' }}>
-                        <span>Vốn 1 thang: <strong className="tabular-nums">{formatVND(itemImport)}</strong></span>
+                        <span>Vốn 1 phần: <strong className="tabular-nums">{formatVND(itemImport)}</strong></span>
                         {rxPricingMode === 'herb' && (
-                          <span>Bán 1 thang: <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(itemSell)}</strong></span>
+                          <span>Bán 1 phần: <strong className="tabular-nums" style={{ color: 'var(--brand-primary)' }}>{formatVND(itemSell)}</strong></span>
                         )}
                       </div>
                     </div>
@@ -890,7 +890,7 @@ export default function PosTab({
                   <strong className="tabular-nums">{formatDots(rxSummary.gramsPerThang)}g</strong>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-secondary)' }}>Tổng khô ({rxSummary.thang} thang):</span>{' '}
+                  <span style={{ color: 'var(--text-secondary)' }}>Tổng định lượng ({rxSummary.thang} phần):</span>{' '}
                   <strong className="tabular-nums">{formatDots(rxSummary.totalGrams)}g</strong>
                 </div>
                 <div>
@@ -903,7 +903,7 @@ export default function PosTab({
                 </div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--border-strong)' }}>
-                <span style={{ fontWeight: 700, fontSize: 14 }}>Thành tiền ({rxSummary.thang} thang)</span>
+                <span style={{ fontWeight: 700, fontSize: 14 }}>Thành tiền ({rxSummary.thang} phần)</span>
                 <span className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)' }}>
                   {formatVND(rxSummary.totalSell)}
                 </span>
@@ -1309,7 +1309,7 @@ export default function PosTab({
                       style={{ padding: '4px 8px', fontSize: 12 }}
                       onClick={loadSrvIntoCalculator}
                     >
-                      <Calculator size={13} /> Tính nhiều thang
+                      <Calculator size={13} /> Tính nhiều phần
                     </button>
                   )}
                 </div>
