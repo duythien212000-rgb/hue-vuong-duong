@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
+import pg from 'pg';
 import { initializeApp as initializeAdminApp, getApps } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
@@ -74,10 +75,39 @@ function readDb() {
   return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [], attendance: [] };
 }
 
+const pgPool = process.env.DATABASE_URL
+  ? new pg.Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
+    })
+  : null;
+
+async function initPgPersistence() {
+  if (!pgPool) return;
+  try {
+    await pgPool.query('CREATE TABLE IF NOT EXISTS hvd_kv (id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW())');
+    const res = await pgPool.query('SELECT data FROM hvd_kv WHERE id = $1', ['main']);
+    if (res.rows[0]?.data) {
+      fs.writeFileSync(DB_FILE, JSON.stringify(res.rows[0].data, null, 2), 'utf8');
+      console.log('Hydrated db.json from PostgreSQL.');
+    } else if (fs.existsSync(DB_FILE)) {
+      const initial = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      await pgPool.query('INSERT INTO hvd_kv (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', initial]);
+    }
+  } catch (err) {
+    console.error('Postgres init warning:', err.message);
+  }
+}
+
 function writeDb(dbData) {
   const tmp = `${DB_FILE}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(dbData, null, 2), 'utf8');
   fs.renameSync(tmp, DB_FILE);
+  if (pgPool) {
+    pgPool
+      .query('INSERT INTO hvd_kv (id, data, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', dbData])
+      .catch((err) => console.error('Postgres sync error:', err.message));
+  }
 }
 
 function hashPasswordScrypt(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -137,7 +167,7 @@ app.use(express.json({ limit: '1mb' }));
 
 // Health check
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, mode: hasRealFirebase ? 'firebase' : 'self-hosted' });
+  res.json({ ok: true, mode: hasRealFirebase ? 'firebase' : 'self-hosted', db: pgPool ? 'postgres' : 'local-json' });
 });
 
 // --- Self-Hosted Multi-Store Auth & Data APIs ---
@@ -255,6 +285,43 @@ app.post('/api/local/seed-defaults', requireLocalAuth, (req, res) => {
     req.body.supplies.forEach((s, idx) => {
       dbData.supplies.push({ ...s, id: `sup_${Date.now()}_${idx}`, ownerId: uid, createdAt: new Date().toISOString() });
     });
+  }
+  writeDb(dbData);
+  return res.json({ ok: true });
+});
+
+const BACKUP_COLS = ['services', 'supplies', 'transfers', 'expenses', 'customers', 'shipments', 'staff', 'debts', 'promos', 'branches', 'auditLogs', 'attendance'];
+
+app.get('/api/local/backup', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const snapshot = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    settings: dbData.shops[uid] || null,
+  };
+  for (const col of BACKUP_COLS) {
+    snapshot[col] = (dbData[col] || []).filter((x) => x.ownerId === uid);
+  }
+  return res.json({ ok: true, snapshot });
+});
+
+app.post('/api/local/restore', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const snap = req.body?.snapshot || req.body;
+  if (!snap || typeof snap !== 'object') {
+    return res.status(400).json({ ok: false, error: 'Tệp sao lưu không hợp lệ.' });
+  }
+  const dbData = readDb();
+  if (snap.settings && typeof snap.settings === 'object') {
+    dbData.shops[uid] = { ...snap.settings, ownerId: uid, updatedAt: new Date().toISOString() };
+  }
+  for (const col of BACKUP_COLS) {
+    if (Array.isArray(snap[col])) {
+      const others = (dbData[col] || []).filter((x) => x.ownerId !== uid);
+      const restored = snap[col].map((x) => ({ ...x, ownerId: uid }));
+      dbData[col] = [...restored, ...others];
+    }
   }
   writeDb(dbData);
   return res.json({ ok: true });
@@ -1013,14 +1080,16 @@ app.get('/{*splat}', (_req, res) => {
 
 const port = Number(process.env.PORT) || 8080;
 const host = process.env.HOST || '0.0.0.0';
-app.listen(port, host, () => {
-  console.log(`Hue Vuong Duong server listening on http://localhost:${port}`);
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) {
-    for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal) {
-        console.log(`  -> Mo tren dien thoai (cung Wi-Fi): http://${net.address}:${port}/`);
+initPgPersistence().finally(() => {
+  app.listen(port, host, () => {
+    console.log(`Hue Vuong Duong server listening on http://localhost:${port}`);
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const net of nets[name] || []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          console.log(`  -> Mo tren dien thoai (cung Wi-Fi): http://${net.address}:${port}/`);
+        }
       }
     }
-  }
+  });
 });

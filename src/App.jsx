@@ -226,6 +226,7 @@ export default function App() {
   const [ownerUnlockPass, setOwnerUnlockPass] = useState('');
   const [ownerUnlockErr, setOwnerUnlockErr] = useState('');
   const [ownerUnlockLoading, setOwnerUnlockLoading] = useState(false);
+  const [mirrorRestoreAvailable, setMirrorRestoreAvailable] = useState(false);
   const activeRoleMeta = Array.isArray(settings?.customRoles)
     ? settings.customRoles.find((r) => r.id === activeStaff?.role)
     : null;
@@ -364,6 +365,24 @@ export default function App() {
       if (Array.isArray(state.branches)) setBranches(state.branches);
       if (Array.isArray(state.auditLogs)) setAuditLogs(state.auditLogs);
       if (Array.isArray(state.attendance)) setAttendance(state.attendance);
+
+      const hasServerOrders = (state.transfers?.length || 0) > 0 || (state.customers?.length || 0) > 0;
+      const mirrorKey = `hvd_backup_snapshot_${u.uid}`;
+      if (!hasServerOrders) {
+        try {
+          const rawSnap = localStorage.getItem(mirrorKey);
+          if (rawSnap) {
+            const parsed = JSON.parse(rawSnap);
+            if ((parsed?.transfers?.length || 0) > 0 || (parsed?.customers?.length || 0) > 0) {
+              setMirrorRestoreAvailable(true);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      } else {
+        setMirrorRestoreAvailable(false);
+      }
     } catch (err) {
       console.error('Load local shop state error:', err);
     }
@@ -414,6 +433,111 @@ export default function App() {
       window.removeEventListener('offline', handleOffline);
     };
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.uid || user.uid === 'demo-local' || isFirebaseConfigured) return;
+    if (transfers.length === 0 && customers.length === 0 && shipments.length === 0 && staff.length === 0) return;
+    try {
+      localStorage.setItem(
+        `hvd_backup_snapshot_${user.uid}`,
+        JSON.stringify({
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          settings,
+          services,
+          supplies,
+          transfers,
+          expenses,
+          customers,
+          shipments,
+          staff,
+          debts,
+          promos,
+          branches,
+          auditLogs,
+          attendance,
+        })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [user?.uid, settings, services, supplies, transfers, expenses, customers, shipments, staff, debts, promos, branches, auditLogs, attendance]);
+
+  const handleDownloadBackup = async () => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    let snapshot = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings,
+      services,
+      supplies,
+      transfers,
+      expenses,
+      customers,
+      shipments,
+      staff,
+      debts,
+      promos,
+      branches,
+      auditLogs,
+      attendance,
+    };
+    if (u.uid !== 'demo-local' && !isFirebaseConfigured) {
+      try {
+        const res = await localApi('/api/local/backup', 'GET');
+        if (res?.snapshot) snapshot = res.snapshot;
+      } catch {
+        // fallback to in-memory state
+      }
+    }
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hue-vuong-duong-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Đã tải xuống tệp sao lưu toàn bộ dữ liệu!');
+  };
+
+  const handleRestoreSnapshotObject = async (snap) => {
+    const u = await ensureSignedIn();
+    if (!u || !snap) return;
+    if (u.uid !== 'demo-local' && !isFirebaseConfigured) {
+      await localApi('/api/local/restore', 'POST', { snapshot: snap });
+      await loadLocalShopState(u);
+    } else {
+      if (snap.settings) setSettings({ ...DEFAULT_SETTINGS, ...snap.settings });
+      if (Array.isArray(snap.services)) setServices(snap.services);
+      if (Array.isArray(snap.supplies)) setSupplies(snap.supplies);
+      if (Array.isArray(snap.transfers)) setTransfers(snap.transfers);
+      if (Array.isArray(snap.expenses)) setExpenses(snap.expenses);
+      if (Array.isArray(snap.customers)) setCustomers(snap.customers);
+      if (Array.isArray(snap.shipments)) setShipments(snap.shipments);
+      if (Array.isArray(snap.staff)) setStaff(snap.staff);
+      if (Array.isArray(snap.debts)) setDebts(snap.debts);
+      if (Array.isArray(snap.promos)) setPromos(snap.promos);
+      if (Array.isArray(snap.branches)) setBranches(snap.branches);
+      if (Array.isArray(snap.auditLogs)) setAuditLogs(snap.auditLogs);
+      if (Array.isArray(snap.attendance)) setAttendance(snap.attendance);
+    }
+    setMirrorRestoreAvailable(false);
+    showToast('Đã khôi phục toàn bộ dữ liệu thành công!');
+  };
+
+  const handleRestoreBackupFile = (file) => {
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const snap = JSON.parse(String(ev.target?.result || '{}'));
+        await handleRestoreSnapshotObject(snap);
+      } catch {
+        alert('Tệp sao lưu .json không hợp lệ hoặc bị lỗi.');
+      }
+    };
+    reader.readAsText(file);
+  };
 
   // Auth + Scoped Firestore Listeners
   useEffect(() => {
@@ -2391,6 +2515,40 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
+        {mirrorRestoreAvailable && (
+          <div
+            className="card"
+            style={{
+              marginBottom: 14,
+              background: '#ECFDF5',
+              borderColor: '#10B981',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+              fontSize: 13,
+            }}
+          >
+            <span style={{ color: '#065F46', fontWeight: 600 }}>
+              Phát hiện bản sao lưu dữ liệu gần nhất trên máy của bạn. Bấm để khôi phục lại toàn bộ đơn hàng, khách hàng &amp; kho!
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                try {
+                  const snap = JSON.parse(localStorage.getItem(`hvd_backup_snapshot_${user?.uid}`) || '{}');
+                  handleRestoreSnapshotObject(snap);
+                } catch {
+                  alert('Không đọc được bản sao lưu trên máy.');
+                }
+              }}
+            >
+              Khôi phục dữ liệu ngay (1 chạm)
+            </button>
+          </div>
+        )}
         {activeStaff && (() => {
           const myOrders = transfers.filter((t) => t.staffId === activeStaff.id);
           const myRev = myOrders.reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -2647,6 +2805,8 @@ export default function App() {
             onSaveSecurityPin={handleSaveSecurityPinSynced}
             onCopy={handleCopy}
             onNavigate={setActiveTab}
+            onDownloadBackup={handleDownloadBackup}
+            onRestoreBackup={handleRestoreBackupFile}
           />
         )}
         {activeTab === 'theme' && (

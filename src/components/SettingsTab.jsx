@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   Copy,
+  Download,
   LogOut,
   MessageSquareText,
   Save,
   Share2,
   ShieldCheck,
   Smartphone,
+  Upload,
 } from 'lucide-react';
 import {
   VIETQR_BANKS,
@@ -30,6 +32,8 @@ export default function SettingsTab({
   onSaveSecurityPin,
   onCopy,
   onNavigate,
+  onDownloadBackup,
+  onRestoreBackup,
 }) {
   const [form, setForm] = useState(settings);
   const [pinConfigured, setPinConfigured] = useState(() => hasSecurityPin(user?.uid, settings.securityPinHash));
@@ -330,6 +334,33 @@ export default function SettingsTab({
               </div>
             </div>
           )}
+
+          <div className="card">
+            <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ShieldCheck size={18} color="var(--brand-primary)" /> Sao lưu &amp; Khôi phục Dữ liệu
+            </h3>
+            <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '0 0 10px' }}>
+              Hệ thống tự động lưu bản dự phòng trên trình duyệt và hỗ trợ tải về tệp <code>.json</code> để không bao giờ mất dữ liệu khi đổi máy hoặc bảo trì server.
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={onDownloadBackup}>
+                <Download size={14} /> Tải bản sao lưu (.JSON)
+              </button>
+              <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
+                <Upload size={14} /> Khôi phục từ tệp (.JSON)
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file && onRestoreBackup) onRestoreBackup(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+          </div>
 
           <div className="card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
