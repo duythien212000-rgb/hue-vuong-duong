@@ -203,6 +203,7 @@ export default function App() {
   const [promos, setPromos] = useState([]);
   const [branches, setBranches] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [attendance, setAttendance] = useState([]);
   const [activeStaff, setActiveStaffState] = useState(() => {
     try {
       const saved = localStorage.getItem('hvd_active_staff');
@@ -361,6 +362,7 @@ export default function App() {
       if (Array.isArray(state.promos)) setPromos(state.promos);
       if (Array.isArray(state.branches)) setBranches(state.branches);
       if (Array.isArray(state.auditLogs)) setAuditLogs(state.auditLogs);
+      if (Array.isArray(state.attendance)) setAttendance(state.attendance);
     } catch (err) {
       console.error('Load local shop state error:', err);
     }
@@ -2593,8 +2595,10 @@ export default function App() {
             promos={promos}
             branches={branches}
             auditLogs={auditLogs}
+            attendance={attendance}
             transfers={transfers}
             customers={customers}
+            onSaveAttendance={(id, d) => saveLocalCol('attendance', setAttendance, id, d)}
             onSaveStaff={(id, d) => saveLocalCol('staff', setStaff, id, d, id ? 'Đã cập nhật nhân viên' : 'Đã thêm nhân viên')}
             onDeleteStaff={(id) => deleteLocalCol('staff', setStaff, id, 'Đã xóa nhân viên')}
             onSaveDebt={(id, d) => saveLocalCol('debts', setDebts, id, d, 'Đã cập nhật công nợ')}

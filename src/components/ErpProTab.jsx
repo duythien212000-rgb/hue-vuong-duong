@@ -41,10 +41,12 @@ export default function ErpProTab({
   promos = [],
   branches = [],
   auditLogs = [],
+  attendance = [],
   transfers = [],
   customers = [],
   onSaveStaff,
   onDeleteStaff,
+  onSaveAttendance,
   onSaveDebt,
   onDeleteDebt,
   onSavePromo,
@@ -57,6 +59,7 @@ export default function ErpProTab({
 }) {
   const [subTab, setSubTab] = useState('staff');
   const [remindedIds, setRemindedIds] = useState({});
+  const [attMonth, setAttMonth] = useState(() => new Date().toISOString().slice(0, 7));
 
   // Staff form
   const [staffForm, setStaffForm] = useState({ name: '', role: 'pharmacist', pin: '1234' });
@@ -153,12 +156,63 @@ export default function ErpProTab({
 
   const handleToggleCheckIn = async (st) => {
     const nextChecked = !st.checkedIn;
+    const nowIso = new Date().toISOString();
     await onSaveStaff(st.id, {
       checkedIn: nextChecked,
       checkInsCount: (Number(st.checkInsCount) || 0) + (nextChecked ? 1 : 0),
-      lastCheckIn: new Date().toISOString(),
+      lastCheckIn: nowIso,
     });
+    if (onSaveAttendance) {
+      if (nextChecked) {
+        await onSaveAttendance(null, {
+          staffId: st.id,
+          staffName: st.name,
+          role: st.role,
+          checkInAt: nowIso,
+          checkOutAt: '',
+          hours: 0,
+          monthKey: nowIso.slice(0, 7),
+        });
+      } else {
+        const openRec = attendance.find((a) => a.staffId === st.id && !a.checkOutAt);
+        if (openRec) {
+          const hrs = Math.max(0, Math.round(((Date.now() - new Date(openRec.checkInAt).getTime()) / 3600000) * 100) / 100);
+          await onSaveAttendance(openRec.id, { checkOutAt: nowIso, hours: hrs });
+        }
+      }
+    }
     await onAddAuditLog?.(`${st.name} ${nextChecked ? 'Check-in vào ca' : 'Check-out tan ca'}`);
+  };
+
+  const monthlyAttendance = useMemo(() => {
+    const rows = attendance.filter((a) => (a.monthKey || (a.checkInAt || '').slice(0, 7)) === attMonth);
+    const map = new Map();
+    for (const s of staff) {
+      map.set(s.id, { staffId: s.id, name: s.name, shifts: 0, hours: 0 });
+    }
+    for (const r of rows) {
+      const cur = map.get(r.staffId) || { staffId: r.staffId, name: r.staffName || 'Nhân viên', shifts: 0, hours: 0 };
+      cur.shifts += 1;
+      cur.hours += Number(r.hours) || 0;
+      map.set(r.staffId, cur);
+    }
+    return {
+      summary: Array.from(map.values()),
+      logs: rows,
+    };
+  }, [attendance, staff, attMonth]);
+
+  const handleExportAttendanceCSV = () => {
+    const headers = ['Nhân viên', 'Tháng', 'Số ca', 'Tổng giờ làm'];
+    const rows = monthlyAttendance.summary.map((r) => [r.name, attMonth, r.shifts, r.hours.toFixed(2)]);
+    const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bang-cong-${attMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleSwitchRole = (targetStaff) => {
@@ -449,6 +503,40 @@ export default function ErpProTab({
                 </div>
               )}
             </div>
+
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
+                  Bảng chấm công &amp; Xét lương tháng
+                </h3>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="month"
+                    className="form-input"
+                    style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }}
+                    value={attMonth}
+                    onChange={(e) => setAttMonth(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
+                    Xuất Excel
+                  </button>
+                </div>
+              </div>
+              {monthlyAttendance.summary.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chưa có dữ liệu chấm công trong tháng {attMonth}.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {monthlyAttendance.summary.map((row) => (
+                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
+                      <strong>{row.name}</strong>
+                      <span>
+                        <strong>{row.shifts}</strong> ca • <strong>{row.hours.toFixed(1)}</strong> giờ
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="card" style={{ height: 'fit-content' }}>
@@ -652,6 +740,40 @@ export default function ErpProTab({
                       </div>
                     );
                   })}
+                </div>
+              )}
+            </div>
+
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
+                  Bảng chấm công &amp; Xét lương tháng
+                </h3>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input
+                    type="month"
+                    className="form-input"
+                    style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }}
+                    value={attMonth}
+                    onChange={(e) => setAttMonth(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
+                    Xuất Excel
+                  </button>
+                </div>
+              </div>
+              {monthlyAttendance.summary.length === 0 ? (
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Chưa có dữ liệu chấm công trong tháng {attMonth}.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {monthlyAttendance.summary.map((row) => (
+                    <div key={row.staffId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 10px', borderRadius: 6, background: 'var(--bg-subtle)', fontSize: 13 }}>
+                      <strong>{row.name}</strong>
+                      <span>
+                        <strong>{row.shifts}</strong> ca • <strong>{row.hours.toFixed(1)}</strong> giờ
+                      </span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
