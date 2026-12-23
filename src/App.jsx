@@ -89,6 +89,7 @@ import SaasUpgradeModal from './components/SaasUpgradeModal';
 import SuppliesTab from './components/SuppliesTab';
 import SettingsTab from './components/SettingsTab';
 import ThemeTab from './components/ThemeTab';
+import AiSupportBot from './components/AiSupportBot';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
@@ -3576,6 +3577,8 @@ export default function App() {
         onSignOut={handleSignOut}
         onCopy={handleCopy}
       />
+
+      <AiSupportBot activeTab={activeTab} onNavigateTab={setActiveTab} />
 
       {toast && (
         <div className="toast">
