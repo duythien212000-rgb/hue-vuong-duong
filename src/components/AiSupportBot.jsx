@@ -141,6 +141,7 @@ const STAFF_RESTRICTED_PATTERNS = [
 const STAFF_RESTRICTED_TOPICS = new Set([
   'overview-profit',
   'vietqr-bank',
+  'pin-2fa',
   'bank-sync',
   'supplies',
   'supplies-expiry',
@@ -200,6 +201,19 @@ const KNOWLEDGE_BASE = [
       '1. Nhập API Token của hãng bạn dùng (**GHTK, GHN, Viettel Post, J&T**).\n' +
       '2. Hệ thống tự **so sánh giá cước** rẻ nhất giữa các hãng theo địa chỉ khách.\n' +
       '3. Bấm **Đẩy đơn** để lấy mã vận đơn thật, hoặc tích chọn nhiều đơn -> bấm **In hàng loạt phiếu gửi**!',
+  },
+  {
+    id: 'pin-2fa',
+    tabs: ['settings'],
+    phrases: ['ma pin bao mat', 'pin bao mat', 'pin cu', 'pin moi', 'doi ma pin', 'doi tk', '6 so', 'da bat pin', 'pin dung lam gi'],
+    tokens: ['pin', 'bao', 'mat', 'lop', 'doi', 'cu', 'moi'],
+    targetTab: 'settings',
+    answer:
+      '**Mã PIN bảo mật 2 lớp (6 số)** dùng để bảo vệ cửa hàng khi thực hiện **Đổi tài khoản ngân hàng nhận tiền (Đổi TK)** hoặc khi **Chuyển từ ca nhân viên về quyền Chủ cửa hàng**:\n' +
+      '• **Cách cài / đổi trên màn hình này**:\n' +
+      '  - Nếu chưa bật PIN: Nhập 6 chữ số vào ô Mã PIN mới và lưu lại.\n' +
+      '  - Nếu đã bật PIN (như trong ảnh): Nhập **PIN cũ (6 số)** vào ô bên trái, nhập **PIN mới (6 số)** vào ô bên phải -> bấm **Đổi Mã PIN 6 số**.\n' +
+      '• *Lưu ý*: Hãy giữ bí mật mã PIN này, không chia sẻ cho nhân viên.',
   },
   {
     id: 'vietqr-bank',
@@ -578,6 +592,34 @@ const STAFF_VISUAL_POS_GUIDE =
   '• Dùng **+ Đơn chờ** (`Đơn 1`, `Đơn 2`...) khi có nhiều khách.\n' +
   '• Tạo mã **VietQR** cho khách quét thanh toán, in hóa đơn K80 và lưu SĐT khách tích điểm.';
 
+async function extractTextFromImage(dataUrl) {
+  try {
+    const mod = await import('tesseract.js');
+    const createWorker = mod.createWorker || mod.default?.createWorker;
+    const recognize = mod.recognize || mod.default?.recognize;
+    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(''), 12000));
+    const ocrPromise = (async () => {
+      if (typeof recognize === 'function') {
+        const res = await recognize(dataUrl, 'vie+eng');
+        return String(res?.data?.text || '').trim();
+      }
+      if (typeof createWorker === 'function') {
+        const worker = await createWorker('vie+eng');
+        try {
+          const res = await worker.recognize(dataUrl);
+          return String(res?.data?.text || '').trim();
+        } finally {
+          await worker.terminate();
+        }
+      }
+      return '';
+    })();
+    return await Promise.race([ocrPromise, timeoutPromise]);
+  } catch {
+    return '';
+  }
+}
+
 function renderFormattedText(text) {
   const lines = String(text || '').split('\n');
   return lines.map((line, i) => {
@@ -732,7 +774,7 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
 
     let reply = null;
 
-    // If an image is attached, try /api/ai-support (Gemini Vision if configured on server)
+    // 1. If an image is attached, try /api/ai-support (Gemini Vision if configured on server)
     if (imageObj) {
       setSending(true);
       try {
@@ -751,10 +793,26 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
           reply = { topicId: null, text: data.reply, targetTab: null };
         }
       } catch {
-        // Fallback smoothly to local visual guide below
-      } finally {
-        setSending(false);
+        // Fallback smoothly to OCR + local knowledge below
       }
+
+      // 2. If server returned local mode (no Gemini key), run real client-side OCR on the screenshot
+      if (!reply) {
+        const ocrText = await extractTextFromImage(imageObj.dataUrl);
+        const combinedQuery = [q, ocrText].filter(Boolean).join(' ').trim();
+        if (combinedQuery) {
+          const ocrMatch = resolveBotAnswer(combinedQuery, activeTab, lastBot?.topicId || null, isStaffShift);
+          if (ocrMatch && !ocrMatch.text.includes('Mình chưa nhận ra')) {
+            reply = {
+              ...ocrMatch,
+              text: ocrText
+                ? `Mình đã đọc nội dung trong ảnh bạn gửi 📸:\n\n${ocrMatch.text}`
+                : `Mình đã nhận ảnh và câu hỏi của bạn 📸:\n\n${ocrMatch.text}`,
+            };
+          }
+        }
+      }
+      setSending(false);
     }
 
     if (!reply) {

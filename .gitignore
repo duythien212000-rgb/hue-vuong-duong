@@ -11,3 +11,5 @@ firebase-applet-config.json
 .env
 
 /.tmp
+
+/.npm-cache
