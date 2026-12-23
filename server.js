@@ -211,8 +211,8 @@ app.post('/api/local/register', (req, res) => {
   const phone = normalizePhone(req.body?.phoneNumber || '');
   const password = String(req.body?.password || '');
 
-  if (!rawEmail || !rawEmail.includes('@')) {
-    return res.status(400).json({ ok: false, error: 'Vui lòng nhập Email hợp lệ.' });
+  if (!rawEmail || !/^[a-z0-9._%+-]+@gmail\.com$/i.test(rawEmail)) {
+    return res.status(400).json({ ok: false, error: 'Email đăng ký phải đúng chuẩn Google (@gmail.com). Vui lòng kiểm tra lại (tránh nhầm .con / gmai).' });
   }
   if (password.length < 6) {
     return res.status(400).json({ ok: false, error: 'Mật khẩu phải có ít nhất 6 ký tự.' });

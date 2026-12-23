@@ -1808,9 +1808,14 @@ export default function App() {
   const handleEmailAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
-    const rawId = authEmail.trim();
+    const rawId = authEmail.trim().toLowerCase();
     const digits = rawId.replace(/\D/g, '');
-    if (!rawId || (!rawId.includes('@') && digits.length < 9)) {
+    if (authMode === 'register') {
+      if (!/^[a-z0-9._%+-]+@gmail\.com$/i.test(rawId)) {
+        setAuthError('Email đăng ký phải đúng chuẩn Google (@gmail.com). Vui lòng kiểm tra lại (tránh nhầm .con / gmai).');
+        return;
+      }
+    } else if (!rawId || (!rawId.includes('@') && digits.length < 9)) {
       setAuthError('Vui lòng nhập Email hoặc Số điện thoại hợp lệ.');
       return;
     }
@@ -2214,7 +2219,7 @@ export default function App() {
               <div className="form-group" style={{ marginBottom: 10 }}>
                 <label className="form-label">
                   {authMode === 'register'
-                    ? 'Email đăng ký *'
+                    ? 'Email Google đăng ký (@gmail.com) *'
                     : 'Email đăng nhập *'}
                 </label>
                 <input
@@ -2225,6 +2230,19 @@ export default function App() {
                   value={authEmail}
                   onChange={(e) => setAuthEmail(e.target.value)}
                 />
+                {authMode === 'register' && /@(gmail\.(con|co|cm|om|cpm|com\.vn)|gmai\.com|gmial\.com|gmal\.com|gamil\.com|gnail\.com)$/i.test(authEmail.trim()) && (
+                  <div style={{ marginTop: 6, fontSize: 12, color: '#B45309', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: '#FEF3C7', padding: '6px 10px', borderRadius: 8 }}>
+                    <span>Có phải bạn muốn nhập <strong>@gmail.com</strong>?</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ padding: '2px 8px', fontSize: 11.5 }}
+                      onClick={() => setAuthEmail((prev) => prev.trim().replace(/@[^@]+$/, '@gmail.com'))}
+                    >
+                      Sửa thành @gmail.com
+                    </button>
+                  </div>
+                )}
               </div>
               <div className="form-group" style={{ marginBottom: 10 }}>
                 <label className="form-label">Mật khẩu (tối thiểu 6 ký tự) *</label>
