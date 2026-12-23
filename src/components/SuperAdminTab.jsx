@@ -65,7 +65,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
             <Crown size={22} color="#B45309" /> Quản trị Hệ thống (Super Admin)
           </h2>
           <p className="page-subtitle">
-            Quản lý toàn bộ các nhà thuốc/cửa hàng sử dụng phần mềm, gia hạn gói cước &amp; theo dõi doanh thu SaaS
+            Quản lý toàn bộ các cửa hàng/hộ kinh doanh sử dụng phần mềm, gia hạn gói cước &amp; theo dõi doanh thu SaaS
           </p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={loadOverview} disabled={loading}>
@@ -81,7 +81,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div className="card">
-          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Tổng nhà thuốc đăng ký</div>
+          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Tổng cửa hàng đăng ký</div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>
             {formatDots(data.stats?.totalStores || 0)}
           </div>
@@ -132,7 +132,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
 
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
-          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Danh sách Nhà thuốc / Khách hàng ({filteredStores.length})</h3>
+          <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Danh sách Cửa hàng / Khách hàng ({filteredStores.length})</h3>
           <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '100%', minWidth: 0 }}>
             <Search size={15} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--text-muted)' }} />
             <input

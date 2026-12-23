@@ -10,7 +10,7 @@ const FALLBACK_PLANS = [
     days: 30,
     badge: 'Phù hợp 1 quầy',
     features: [
-      'Kê đơn & bán theo trọng lượng khô (31+ vị thuốc)',
+      'Bán hàng (POS) đa ngành nghề, hỗ trợ định lượng & trọng lượng',
       'VietQR động từng đơn + Đọc tin CK (iPhone & Android)',
       'Quản lý Kho theo lô/HSD + Bán hàng Offline + In K80',
       'Khách hàng CRM, Cảnh báo bom hàng & Đối soát COD',

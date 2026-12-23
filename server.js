@@ -206,7 +206,7 @@ app.get('/api/health', (_req, res) => {
 
 // --- Self-Hosted Multi-Store Auth & Data APIs ---
 app.post('/api/local/register', (req, res) => {
-  const displayName = String(req.body?.displayName || '').trim() || 'Chủ nhà thuốc';
+  const displayName = String(req.body?.displayName || '').trim() || 'Chủ cửa hàng';
   const rawEmail = String(req.body?.email || '').trim().toLowerCase();
   const phone = normalizePhone(req.body?.phoneNumber || '');
   const password = String(req.body?.password || '');
@@ -297,7 +297,7 @@ const SAAS_PLANS = [
     days: 30,
     badge: 'Phù hợp 1 quầy',
     features: [
-      'Kê đơn & bán theo trọng lượng khô (31+ vị thuốc)',
+      'Bán hàng (POS) đa ngành nghề, hỗ trợ định lượng & trọng lượng',
       'VietQR động từng đơn + Đọc tin CK (iPhone & Android)',
       'Quản lý Kho theo lô/HSD + Bán hàng Offline + In K80',
       'Khách hàng CRM, Cảnh báo bom hàng & Đối soát COD',
@@ -313,7 +313,7 @@ const SAAS_PLANS = [
       'Toàn bộ tính năng Gói Cơ Bản',
       'Nhân sự, Phân quyền ẩn giá vốn & Bảng công xét lương',
       'Đẩy đơn thật 4 hãng (GHTK, GHN, Viettel Post, J&T)',
-      'Đa chi nhánh, Công nợ 2 chiều, Nhắc thuốc & Xuất HĐĐT (TT78)',
+      'Đa chi nhánh, Công nợ 2 chiều, Chăm sóc lại & Xuất HĐĐT (TT78)',
     ],
   },
   {
@@ -858,7 +858,7 @@ app.post('/api/security/send-switch-otp', async (req, res) => {
         return res.status(401).json({ ok: false, error: 'Phiên đăng nhập không hợp lệ.' });
       }
     }
-    const shopName = String(req.body?.shopName || 'Nhà thuốc Đông y Huệ Vương Đường').trim();
+    const shopName = String(req.body?.shopName || 'Quản lý bán hàng thông minh').trim();
     if (!email || !email.includes('@')) {
       return res.status(400).json({ ok: false, error: 'Email không hợp lệ.' });
     }
@@ -1380,7 +1380,7 @@ app.post('/api/shipping/push-order', async (req, res) => {
         return res.status(400).json({ ok: false, error: 'Chưa nhập API Token GHTK trong Kết nối Hãng ship.' });
       }
       const orderPayload = {
-        products: [{ name: shipment.itemsSummary || 'Thuốc thang Đông y', weight: (Number(shipment.weightGram) || 500) / 1000, quantity: 1 }],
+        products: [{ name: shipment.itemsSummary || 'Đơn hàng tại quầy', weight: (Number(shipment.weightGram) || 500) / 1000, quantity: 1 }],
         order: {
           id: shipment.trackingCode || `HVD${Date.now()}`,
           pick_name: shopName,
@@ -1437,7 +1437,7 @@ app.post('/api/shipping/push-order', async (req, res) => {
           to_ward_code: String(tokens.ghnToWardCode).trim(),
           to_district_id: Number(tokens.ghnToDistrictId),
           cod_amount: Math.round(Number(shipment.codAmount) || 0),
-          content: shipment.itemsSummary || 'Thuốc thang Đông y',
+          content: shipment.itemsSummary || 'Đơn hàng tại quầy',
           weight: Math.max(100, Number(shipment.weightGram) || 500),
           service_type_id: 2,
         }),
@@ -1469,7 +1469,7 @@ app.post('/api/shipping/push-order', async (req, res) => {
           RECEIVER_FULLNAME: shipment.customerName || 'Khách hàng',
           RECEIVER_ADDRESS: shipment.address || '',
           RECEIVER_PHONE: shipment.customerPhone || '',
-          PRODUCT_NAME: shipment.itemsSummary || 'Thuốc thang Đông y',
+          PRODUCT_NAME: shipment.itemsSummary || 'Đơn hàng tại quầy',
           PRODUCT_QUANTITY: 1,
           PRODUCT_WEIGHT: Math.max(100, Number(shipment.weightGram) || 500),
           PRODUCT_PRICE: Math.round(Number(shipment.codAmount) || 100000),
@@ -1512,7 +1512,7 @@ app.post('/api/shipping/push-order', async (req, res) => {
         itemsvalue: Math.round(Number(shipment.codAmount) || 0),
         goodsvalue: Math.round(Number(shipment.codAmount) || 100000),
         weight: ((Number(shipment.weightGram) || 500) / 1000).toFixed(2),
-        items: [{ itemname: shipment.itemsSummary || 'Thuốc thang Đông y', number: 1, itemvalue: Math.round(Number(shipment.codAmount) || 100000) }],
+        items: [{ itemname: shipment.itemsSummary || 'Đơn hàng tại quầy', number: 1, itemvalue: Math.round(Number(shipment.codAmount) || 100000) }],
       });
       const digest = crypto.createHash('md5').update(logisticsInterface + tokens.jtKey.trim(), 'utf8').digest('base64');
       const bodyParams = new URLSearchParams({

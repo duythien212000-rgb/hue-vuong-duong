@@ -419,7 +419,7 @@ export default function BankSyncTab({
                         </div>
                         <div>
                           <label style={{ fontSize: 11, color: 'var(--text-muted)', display: 'block', marginBottom: 2 }}>
-                            Bài thuốc / Ghi chú
+                            Sản phẩm / Ghi chú
                           </label>
                           <input
                             className="input"

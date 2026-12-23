@@ -92,7 +92,7 @@ import ThemeTab from './components/ThemeTab';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'pos', label: 'Kê đơn & Bán', icon: Sparkles },
+  { id: 'pos', label: 'Bán hàng (POS)', icon: Sparkles },
   { id: 'bank', label: 'Tiền vào TK', icon: Building2 },
   { id: 'supplies', label: 'Kho & Giá nhập', icon: Package },
   { id: 'customers', label: 'Khách hàng', icon: Users },
@@ -249,7 +249,7 @@ export default function App() {
     e.preventDefault();
     setOwnerUnlockErr('');
     if (!ownerUnlockPass.trim()) {
-      setOwnerUnlockErr('Vui lòng nhập mật khẩu Chủ nhà thuốc hoặc Mã PIN bảo mật.');
+      setOwnerUnlockErr('Vui lòng nhập mật khẩu Chủ cửa hàng hoặc Mã PIN bảo mật.');
       return;
     }
     setOwnerUnlockLoading(true);
@@ -281,7 +281,7 @@ export default function App() {
       setActiveStaff(null);
       setOwnerUnlockModal(false);
       setOwnerUnlockPass('');
-      showToast('Đã xác thực — Quay về quyền Chủ nhà thuốc!');
+      showToast('Đã xác thực — Quay về quyền Chủ cửa hàng!');
       await handleAddAuditLog(`Xác thực mật khẩu về quyền Chủ (từ ca ${prevName})`);
     } finally {
       setOwnerUnlockLoading(false);
@@ -322,7 +322,7 @@ export default function App() {
     amount: '',
     customerName: '',
     senderBank: '',
-    serviceName: 'Thuốc thang Đông y',
+    serviceName: 'Đơn hàng tại quầy',
     transferContent: '',
     bankRef: '',
   });
@@ -853,7 +853,7 @@ export default function App() {
     const cleanOrder = {
       ...rawCleanOrder,
       staffId: rawCleanOrder.staffId || activeStaff?.id || 'owner',
-      staffName: rawCleanOrder.staffName || activeStaff?.name || (u.displayName || 'Chủ nhà thuốc'),
+      staffName: rawCleanOrder.staffName || activeStaff?.name || (u.displayName || 'Chủ cửa hàng'),
     };
     const item = {
       id: `demo-tr-${Date.now()}`,
@@ -998,7 +998,7 @@ export default function App() {
   };
 
   const handleAddAuditLog = async (action) => {
-    const actor = activeStaff ? activeStaff.name : (user?.displayName || 'Chủ nhà thuốc');
+    const actor = activeStaff ? activeStaff.name : (user?.displayName || 'Chủ cửa hàng');
     await saveLocalCol('auditLogs', setAuditLogs, null, { action, actor, createdAt: new Date().toISOString() });
   };
 
@@ -1007,7 +1007,7 @@ export default function App() {
       amount: '',
       customerName: '',
       senderBank: '',
-      serviceName: 'Thuốc thang Đông y',
+      serviceName: 'Đơn hàng tại quầy',
       transferContent: '',
       bankRef: '',
     });
@@ -1037,11 +1037,11 @@ export default function App() {
       amount,
       customerName: transferForm.customerName.trim() || 'Khách chuyển khoản',
       senderBank: transferForm.senderBank.trim(),
-      serviceName: transferForm.serviceName.trim() || 'Thuốc thang Đông y',
+      serviceName: transferForm.serviceName.trim() || 'Đơn hàng tại quầy',
       transferContent: transferForm.transferContent.trim() || 'KHACH CHUYEN KHOAN HUE VUONG DUONG',
       bankRef: transferForm.bankRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
       staffId: activeStaff?.id || 'owner',
-      staffName: activeStaff?.name || (u.displayName || 'Chủ nhà thuốc'),
+      staffName: activeStaff?.name || (u.displayName || 'Chủ cửa hàng'),
     };
     try {
       if (!isFirebaseConfigured) {
@@ -1088,7 +1088,7 @@ export default function App() {
         amount: Math.round(Number(item.amount) || 0),
         customerName: (item.customerName || 'Khách chuyển khoản').trim(),
         senderBank: (item.senderBank || '').trim(),
-        serviceName: (item.serviceName || 'Thuốc thang Đông y').trim(),
+        serviceName: (item.serviceName || 'Đơn hàng tại quầy').trim(),
         transferContent: (item.transferContent || 'Chuyển khoản ngân hàng').trim(),
         bankRef: (item.bankRef || `SMS${Date.now()}`).trim(),
         source: 'webhook',
@@ -1187,7 +1187,7 @@ export default function App() {
           const res = await localApi(`/api/local/expenses/${expenseModal.id}`, 'PUT', payload);
           setExpenses((prev) => prev.map((e) => (e.id === expenseModal.id ? res.item : e)));
         }
-        showToast(expenseModal === 'new' ? 'Đã ghi nhận chi phí dược liệu' : 'Đã cập nhật khoản chi');
+        showToast(expenseModal === 'new' ? 'Đã ghi nhận chi phí nhập hàng' : 'Đã cập nhật khoản chi');
         setExpenseModal(null);
         return;
       }
@@ -1238,7 +1238,7 @@ export default function App() {
         const res = await localApi(`/api/local/services/${id}`, 'PUT', data);
         setServices((prev) => prev.map((s) => (s.id === id ? res.item : s)));
       }
-      showToast(!id ? 'Đã thêm bài thuốc / dịch vụ mới' : 'Đã cập nhật bài thuốc / dịch vụ');
+      showToast(!id ? 'Đã thêm sản phẩm / dịch vụ mới' : 'Đã cập nhật sản phẩm / dịch vụ');
       return;
     }
     try {
@@ -1264,7 +1264,7 @@ export default function App() {
     if (!isFirebaseConfigured) {
       if (u.uid !== 'demo-local') await localApi(`/api/local/services/${id}`, 'DELETE');
       setServices((prev) => prev.filter((s) => s.id !== id));
-      showToast('Đã xóa bài thuốc / dịch vụ');
+      showToast('Đã xóa sản phẩm / dịch vụ');
       return;
     }
     try {
@@ -1304,7 +1304,7 @@ export default function App() {
         const res = await localApi(`/api/local/supplies/${id}`, 'PUT', data);
         setSupplies((prev) => prev.map((s) => (s.id === id ? res.item : s)));
       }
-      showToast(!id ? 'Đã thêm vị thuốc vào kho' : 'Đã cập nhật vị thuốc');
+      showToast(!id ? 'Đã thêm mặt hàng vào kho' : 'Đã cập nhật mặt hàng');
       return;
     }
     try {
@@ -1330,7 +1330,7 @@ export default function App() {
     if (!isFirebaseConfigured) {
       if (u.uid !== 'demo-local') await localApi(`/api/local/supplies/${id}`, 'DELETE');
       setSupplies((prev) => prev.filter((s) => s.id !== id));
-      showToast('Đã xóa vị thuốc');
+      showToast('Đã xóa mặt hàng');
       return;
     }
     try {
@@ -1355,7 +1355,7 @@ export default function App() {
         } else {
           setSettings((prev) => ({ ...prev, ...newSettings }));
         }
-        showToast('Đã lưu thông tin nhà thuốc & tài khoản');
+        showToast('Đã lưu thông tin cửa hàng & tài khoản');
         return true;
       } catch (err) {
         showToast(err?.message || 'Không lưu được cài đặt, vui lòng thử lại.', 'error');
@@ -1373,7 +1373,7 @@ export default function App() {
         },
         { merge: true }
       );
-      showToast('Đã lưu thông tin nhà thuốc & tài khoản');
+      showToast('Đã lưu thông tin cửa hàng & tài khoản');
       return true;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `shops/${u.uid}`);
@@ -2020,7 +2020,7 @@ export default function App() {
           >
             <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
-              <strong>Bảo mật riêng tư:</strong> Vui lòng đăng nhập bằng tài khoản của chủ nhà thuốc (Email hoặc Số điện thoại) để xem sổ tiền chuyển khoản và quản lý dược liệu.
+              <strong>Bảo mật riêng tư:</strong> Vui lòng đăng nhập bằng tài khoản của chủ cửa hàng (Email hoặc Số điện thoại) để xem sổ tiền chuyển khoản và quản lý dược liệu.
             </div>
           </div>
 
@@ -2104,7 +2104,7 @@ export default function App() {
             <form onSubmit={handlePhoneAuthSubmit} style={{ textAlign: 'left', marginBottom: 14 }}>
               {!isFirebaseConfigured && phoneTabOrigin === 'register' && (
                 <div className="form-group" style={{ marginBottom: 10 }}>
-                  <label className="form-label">Họ tên / Tên chủ nhà thuốc *</label>
+                  <label className="form-label">Họ tên / Tên chủ cửa hàng *</label>
                   <input
                     className="form-input"
                     required
@@ -2115,7 +2115,7 @@ export default function App() {
                 </div>
               )}
               <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">Số điện thoại chủ nhà thuốc *</label>
+                <label className="form-label">Số điện thoại chủ cửa hàng *</label>
                 <input
                   type="tel"
                   className="form-input tabular-nums"
@@ -2188,7 +2188,7 @@ export default function App() {
               {authMode === 'register' && (
                 <>
                   <div className="form-group" style={{ marginBottom: 10 }}>
-                    <label className="form-label">Họ tên / Tên chủ nhà thuốc *</label>
+                    <label className="form-label">Họ tên / Tên chủ cửa hàng *</label>
                     <input
                       className="form-input"
                       required
@@ -2475,7 +2475,7 @@ export default function App() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <strong>{user.displayName || 'Chủ nhà thuốc'}</strong> ({user.email})
+            <strong>{user.displayName || 'Chủ cửa hàng'}</strong> ({user.email})
           </div>
           {subscription && !isSuperAdmin && user?.uid !== 'demo-local' && (
             <button
@@ -2949,7 +2949,7 @@ export default function App() {
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--danger)' }}>
-                {expenseModal === 'new' ? 'Ghi chi phí nhập dược liệu' : 'Chỉnh sửa chi phí dược liệu'}
+                {expenseModal === 'new' ? 'Ghi chi phí nhập hàng' : 'Chỉnh sửa chi phí nhập hàng'}
               </h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setExpenseModal(null)}>
                 <X size={18} />
@@ -3110,7 +3110,7 @@ export default function App() {
                   handleSignOut();
                 }}
               >
-                <LogOut size={16} /> Đăng xuất khỏi nhà thuốc
+                <LogOut size={16} /> Đăng xuất khỏi cửa hàng
               </button>
             </div>
           </div>
@@ -3143,7 +3143,7 @@ export default function App() {
 
             <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
               <span className={`badge ${switchAuthModal.step === 1 ? 'badge-success' : 'badge-neutral'}`}>
-                Lớp 1: Mã PIN chủ nhà thuốc
+                Lớp 1: Mã PIN chủ cửa hàng
               </span>
               <span className={`badge ${switchAuthModal.step === 2 ? 'badge-success' : 'badge-neutral'}`}>
                 Lớp 2: Xác nhận chính chủ
@@ -3322,7 +3322,7 @@ export default function App() {
             ) : (
               <form onSubmit={handleGoogleReauthSwitch}>
                 <div className="form-group">
-                  <label className="form-label">Email đăng nhập chủ nhà thuốc (khóa cố định)</label>
+                  <label className="form-label">Email đăng nhập chủ cửa hàng (khóa cố định)</label>
                   <input
                     type="email"
                     className="form-input"

@@ -156,7 +156,7 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Tên cửa hàng / Nhà thuốc</label>
+              <label className="form-label">Tên cửa hàng / Doanh nghiệp</label>
               <input
                 className="form-input"
                 value={brandForm.shopName}

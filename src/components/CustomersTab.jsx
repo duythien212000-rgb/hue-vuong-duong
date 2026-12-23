@@ -170,7 +170,7 @@ export default function CustomersTab({
             const tier = getCustomerTier(c.totalSpent);
             const isFlagged = (Number(c.returnedCount) || 0) > 0;
             const pts = c.points ?? Math.floor((Number(c.totalSpent) || 0) / 10000);
-            const promoMsg = `Nhà thuốc Đông y Huệ Vương Đường kính chào ${c.name}! Gửi tặng quý khách (Hạng ${tier.label} - ${pts} điểm) ưu đãi giảm ${Math.max(5, tier.discountPct)}% cho đơn thuốc tiếp theo.`;
+            const promoMsg = `Quản lý bán hàng thông minh kính chào ${c.name}! Gửi tặng quý khách (Hạng ${tier.label} - ${pts} điểm) ưu đãi giảm ${Math.max(5, tier.discountPct)}% cho đơn thuốc tiếp theo.`;
             return (
               <div
                 key={c.id}

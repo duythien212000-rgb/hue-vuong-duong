@@ -152,12 +152,12 @@ export default function SuppliesTab({
         <div>
           <h2 className="page-title">Dược liệu &amp; Giá nhập kho</h2>
           <p className="page-subtitle">
-            Quản lý giá nhập dược liệu khô, tồn kho theo gram/kg &amp; chi phí nhập thuốc
+            Quản lý giá nhập hàng hóa, tồn kho theo đơn vị/trọng lượng &amp; chi phí nhập thuốc
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-secondary btn-sm" onClick={openAddSupply}>
-            <Package size={15} /> Thêm vị thuốc
+            <Package size={15} /> Thêm mặt hàng
           </button>
           <button className="btn btn-primary btn-sm" onClick={onOpenQuickExpense}>
             <Plus size={16} /> Ghi chi nhập thuốc
@@ -176,7 +176,7 @@ export default function SuppliesTab({
           className={`chip ${subTab === 'inventory' ? 'active' : ''}`}
           onClick={() => setSubTab('inventory')}
         >
-          Kho dược liệu ({supplies.length})
+          Kho hàng hóa ({supplies.length})
         </button>
         <button
           className={`chip ${subTab === 'audit' ? 'active' : ''}`}
@@ -209,11 +209,11 @@ export default function SuppliesTab({
                   changed++;
                 }
                 if (changed > 0) {
-                  await onAddAuditLog?.(`Kiểm kho & cân bằng ${changed} vị thuốc`);
+                  await onAddAuditLog?.(`Kiểm kho & cân bằng ${changed} mặt hàng`);
                   setAuditCounts({});
-                  alert(`Đã cân bằng tồn kho cho ${changed} vị thuốc!`);
+                  alert(`Đã cân bằng tồn kho cho ${changed} mặt hàng!`);
                 } else {
-                  alert('Chưa có vị thuốc nào thay đổi số lượng thực tế.');
+                  alert('Chưa có mặt hàng nào thay đổi số lượng thực tế.');
                 }
               }}
             >
@@ -556,7 +556,7 @@ export default function SuppliesTab({
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
-                {editingSupply === 'new' ? 'Thêm vị thuốc vào kho' : 'Chỉnh sửa vị thuốc'}
+                {editingSupply === 'new' ? 'Thêm mặt hàng vào kho' : 'Chỉnh sửa mặt hàng'}
               </h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setEditingSupply(null)}>
                 <X size={18} />
@@ -564,7 +564,7 @@ export default function SuppliesTab({
             </div>
             <form onSubmit={handleSaveSupply}>
               <div className="form-group">
-                <label className="form-label">Tên vị thuốc / Dược liệu *</label>
+                <label className="form-label">Tên mặt hàng / Dược liệu *</label>
                 <input
                   className="form-input"
                   required

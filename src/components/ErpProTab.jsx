@@ -24,9 +24,9 @@ import {
 } from '../data/store';
 
 const ROLE_OPTIONS = [
-  { id: 'owner', label: 'Chủ nhà thuốc (Toàn quyền)', hideCost: false },
+  { id: 'owner', label: 'Chủ cửa hàng (Toàn quyền)', hideCost: false },
   { id: 'manager', label: 'Quản lý cơ sở', hideCost: false },
-  { id: 'pharmacist', label: 'Dược sĩ bốc thuốc (Ẩn giá vốn)', hideCost: true },
+  { id: 'pharmacist', label: 'Nhân viên bán hàng (Ẩn giá vốn)', hideCost: true },
   { id: 'cashier', label: 'Thu ngân (Ẩn giá vốn & Lãi lỗ)', hideCost: true },
 ];
 
@@ -119,7 +119,7 @@ export default function ErpProTab({
         id: t.id,
         name,
         phone,
-        serviceName: t.serviceName || 'Thuốc thang Đông y',
+        serviceName: t.serviceName || 'Đơn hàng tại quầy',
         courseDays,
         daysLeft,
         dueDateStr: dueAt.toLocaleDateString('vi-VN'),
@@ -202,7 +202,7 @@ export default function ErpProTab({
       const sid = t.staffId || 'owner';
       const cur = map.get(sid) || {
         staffId: sid,
-        name: t.staffName || (sid === 'owner' ? 'Chủ nhà thuốc' : 'Nhân viên'),
+        name: t.staffName || (sid === 'owner' ? 'Chủ cửa hàng' : 'Nhân viên'),
         shifts: 0,
         hours: 0,
         orders: 0,
@@ -274,7 +274,7 @@ export default function ErpProTab({
       handleToggleCheckIn(pinPrompt.target);
     } else {
       onSelectActiveStaff(pinPrompt.target || null);
-      onAddAuditLog?.(`Chuyển ca làm việc sang: ${pinPrompt.target ? pinPrompt.target.name : 'Chủ nhà thuốc'}`);
+      onAddAuditLog?.(`Chuyển ca làm việc sang: ${pinPrompt.target ? pinPrompt.target.name : 'Chủ cửa hàng'}`);
     }
     setPinPrompt(null);
     setPinInput('');
@@ -322,10 +322,10 @@ export default function ErpProTab({
     const invNo = String(Math.floor(100000 + Math.random() * 900000));
     const d = new Date(tr?.createdAt || Date.now());
     const buyerName = tr?.customerName || 'Khách lẻ';
-    const itemName = tr?.serviceName || 'Thuốc thang Đông y';
+    const itemName = tr?.serviceName || 'Đơn hàng tại quầy';
     const totalAmount = Number(tr?.amount) || 0;
     const taxCode = eInvForm.taxCode || '0109999999';
-    const shopName = settings?.shopName || 'Nhà thuốc Đông y Huệ Vương Đường';
+    const shopName = settings?.shopName || 'Quản lý bán hàng thông minh';
 
     if (mode === 'xml') {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -465,7 +465,7 @@ export default function ErpProTab({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="badge badge-info">
-            <UserCheck size={13} /> Ca hiện tại: {activeStaff ? `${activeStaff.name} (${(roleOptions.find((r) => r.id === activeStaff.role)?.label || '').split(' ')[0]})` : 'Chủ nhà thuốc (Toàn quyền)'}
+            <UserCheck size={13} /> Ca hiện tại: {activeStaff ? `${activeStaff.name} (${(roleOptions.find((r) => r.id === activeStaff.role)?.label || '').split(' ')[0]})` : 'Chủ cửa hàng (Toàn quyền)'}
           </span>
           {activeStaff && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => onRequestOwnerUnlock?.()}>
@@ -478,7 +478,7 @@ export default function ErpProTab({
       <div className="chip-row" style={{ marginBottom: 16 }}>
         {[
           { id: 'staff', label: `Nhân sự & Log (${staff.length})` },
-          { id: 'crm-auto', label: `Nhắc thuốc (${refillReminders.length}) & KM (${promos.length})` },
+          { id: 'crm-auto', label: `Chăm sóc lại (${refillReminders.length}) & KM (${promos.length})` },
           { id: 'debts', label: `Công nợ (${debts.length})` },
           { id: 'branches', label: 'Chi nhánh & HĐĐT' },
         ].map((t) => (
@@ -756,7 +756,7 @@ export default function ErpProTab({
                   <div key={log.id} style={{ fontSize: 12.5, paddingBottom: 6, borderBottom: '1px dashed var(--border-hairline)' }}>
                     <div style={{ fontWeight: 600 }}>{log.action}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                      {log.actor || 'Chủ nhà thuốc'} • {formatDateTime(log.createdAt)}
+                      {log.actor || 'Chủ cửa hàng'} • {formatDateTime(log.createdAt)}
                     </div>
                   </div>
                 ))}
@@ -770,16 +770,16 @@ export default function ErpProTab({
         <div className="two-col-grid">
           <div className="card">
             <h3 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <BellRing size={18} color="var(--brand-primary)" /> Khách sắp hết thuốc / Cần nhắc tái mua
+              <BellRing size={18} color="var(--brand-primary)" /> Khách cần chăm sóc lại / Cần nhắc tái mua
             </h3>
             {refillReminders.length === 0 ? (
               <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                Chưa có đơn hàng nào có thông tin khách hàng để nhắc lịch uống hết thuốc.
+                Chưa có đơn hàng nào có thông tin khách hàng để nhắc lịch chăm sóc khách hàng.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {refillReminders.map((r) => {
-                  const msg = `Dạ nhà thuốc Đông y Huệ Vương Đường xin chào anh/chị ${r.name}. Hôm nay anh/chị dùng gần hết liệu trình ${r.serviceName} rồi ạ, anh/chị có cần nhà thuốc cắt thêm thang mới không ạ?`;
+                  const msg = `Dạ Cửa hàng xin chào anh/chị ${r.name}. Hôm nay anh/chị dùng gần hết liệu trình ${r.serviceName} rồi ạ, anh/chị có cần nhà thuốc cắt thêm thang mới không ạ?`;
                   return (
                     <div key={r.id} style={{ padding: 10, borderRadius: 8, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                       <div>
@@ -1032,7 +1032,7 @@ export default function ErpProTab({
                 <option value="MISA meInvoice">MISA meInvoice</option>
                 <option value="VNPT Invoice">VNPT Invoice</option>
               </select>
-              <input className="form-input" placeholder="Mã số thuế nhà thuốc" value={eInvForm.taxCode} onChange={(e) => setEInvForm({ ...eInvForm, taxCode: e.target.value })} />
+              <input className="form-input" placeholder="Mã số thuế cửa hàng" value={eInvForm.taxCode} onChange={(e) => setEInvForm({ ...eInvForm, taxCode: e.target.value })} />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <input className="form-input" placeholder="Mẫu số (VD: 1/001)" value={eInvForm.templateCode} onChange={(e) => setEInvForm({ ...eInvForm, templateCode: e.target.value })} />
                 <input className="form-input" placeholder="Ký hiệu (VD: C26THV)" value={eInvForm.serial} onChange={(e) => setEInvForm({ ...eInvForm, serial: e.target.value })} />

@@ -328,14 +328,14 @@ export default function PosTab({
     const list = checked.length > 0 ? checked : staff;
     return activeStaff
       ? list
-      : [{ id: 'owner', name: 'Chủ nhà thuốc' }, ...list];
+      : [{ id: 'owner', name: 'Chủ cửa hàng' }, ...list];
   }, [staff, activeStaff]);
 
   const selectedSeller = useMemo(() => {
     const found = sellerOptions.find((s) => s.id === sellerId);
     if (found) return found;
     if (activeStaff) return { id: activeStaff.id, name: activeStaff.name };
-    return sellerOptions[0] || { id: 'owner', name: 'Chủ nhà thuốc' };
+    return sellerOptions[0] || { id: 'owner', name: 'Chủ cửa hàng' };
   }, [sellerOptions, sellerId, activeStaff]);
 
   const switchOrderSlot = (nextId) => {
@@ -563,10 +563,10 @@ export default function PosTab({
       <div className="page-header">
         <div>
           <h2 className="page-title">Kê đơn &amp; Bán thuốc Đông y</h2>
-          <p className="page-subtitle">Chọn bài thuốc mẫu hoặc tính giá đơn thuốc theo trọng lượng khô (gram)</p>
+          <p className="page-subtitle">Chọn sản phẩm mẫu hoặc tính giá đơn thuốc theo trọng lượng khô (gram)</p>
         </div>
         <button className="btn btn-secondary btn-sm" onClick={openAddService}>
-          <Plus size={16} /> Thêm bài thuốc / DV
+          <Plus size={16} /> Thêm sản phẩm / DV
         </button>
       </div>
 
@@ -647,14 +647,14 @@ export default function PosTab({
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Scale size={18} color="var(--brand-primary)" /> Tính giá bài thuốc theo trọng lượng khô
+                <Scale size={18} color="var(--brand-primary)" /> Tính giá sản phẩm theo trọng lượng khô
               </h3>
               <span className="badge badge-neutral">Đơn vị: gram (g) khô</span>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Tên bài thuốc / Đơn thuốc</label>
+                <label className="form-label">Tên sản phẩm / Đơn thuốc</label>
                 <input
                   className="form-input"
                   placeholder="VD: Bài thuốc Bổ khí dưỡng huyết"
@@ -705,7 +705,7 @@ export default function PosTab({
                   if (id) addSupplyToRx(id);
                 }}
               >
-                <option value="">+ Chọn vị thuốc khô từ kho...</option>
+                <option value="">+ Chọn mặt hàng từ kho...</option>
                 {supplies.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} — Nhập: {s.importPricePerKg ? `${formatDots(Math.round(s.importPricePerKg / 1000))}₫/g` : '0₫'} | Bán: {s.sellPricePerKg ? `${formatDots(Math.round(s.sellPricePerKg / 1000))}₫/g` : '—'}
@@ -713,14 +713,14 @@ export default function PosTab({
                 ))}
               </select>
               <button type="button" className="btn btn-secondary btn-sm" onClick={addCustomHerbToRx}>
-                <Plus size={14} /> Vị thuốc ngoài
+                <Plus size={14} /> Mặt hàng ngoài
               </button>
             </div>
 
             {/* Herb list */}
             {rxItems.length === 0 ? (
               <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13.5, background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)' }}>
-                Chọn vị thuốc từ kho hoặc bấm &ldquo;Vị thuốc ngoài&rdquo; để bắt đầu tính trọng lượng khô
+                Chọn mặt hàng từ kho hoặc bấm &ldquo;Mặt hàng ngoài&rdquo; để bắt đầu tính trọng lượng khô
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -746,7 +746,7 @@ export default function PosTab({
                         <input
                           className="form-input"
                           style={{ flex: 1, padding: '6px 10px', fontSize: 13.5 }}
-                          placeholder="Tên vị thuốc..."
+                          placeholder="Tên mặt hàng..."
                           value={item.name}
                           onChange={(e) => updateRxItem(item.rowId, { name: e.target.value })}
                         />
@@ -917,7 +917,7 @@ export default function PosTab({
                 disabled={!rxName.trim() || rxSummary.sellPerThang <= 0}
                 onClick={savePrescriptionAsTemplate}
               >
-                <BookmarkPlus size={16} /> Lưu bài thuốc mẫu
+                <BookmarkPlus size={16} /> Lưu sản phẩm mẫu
               </button>
               <button
                 type="button"
@@ -1101,7 +1101,7 @@ export default function PosTab({
               <input
                 className="form-input"
                 style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7, fontSize: 13 }}
-                placeholder="Quét mã vạch hoặc gõ tên bài thuốc + Enter..."
+                placeholder="Quét mã vạch hoặc gõ tên sản phẩm + Enter..."
                 value={barcodeQuery}
                 onChange={(e) => setBarcodeQuery(e.target.value)}
               />
@@ -1278,7 +1278,7 @@ export default function PosTab({
           <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
-                {editingService === 'new' ? 'Thêm bài thuốc / dịch vụ mới' : 'Chỉnh sửa bài thuốc / dịch vụ'}
+                {editingService === 'new' ? 'Thêm sản phẩm / dịch vụ mới' : 'Chỉnh sửa sản phẩm / dịch vụ'}
               </h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setEditingService(null)}>
                 <X size={18} />
@@ -1286,7 +1286,7 @@ export default function PosTab({
             </div>
             <form onSubmit={handleSaveService}>
               <div className="form-group">
-                <label className="form-label">Tên bài thuốc / Dịch vụ *</label>
+                <label className="form-label">Tên sản phẩm / Dịch vụ *</label>
                 <input
                   className="form-input"
                   required
@@ -1300,7 +1300,7 @@ export default function PosTab({
               <div style={{ background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: 'var(--radius-md)', padding: 12, marginBottom: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6, flexWrap: 'wrap' }}>
                   <label className="form-label" style={{ marginBottom: 0, color: 'var(--brand-primary)' }}>
-                    Thành phần vị thuốc &amp; liều lượng ({(srvForm.ingredients || []).length} vị)
+                    Thành phần nguyên liệu &amp; liều lượng ({(srvForm.ingredients || []).length} vị)
                   </label>
                   {(srvForm.ingredients || []).length > 0 && (
                     <button
@@ -1332,7 +1332,7 @@ export default function PosTab({
                         <input
                           className="form-input"
                           style={{ flex: 1, padding: '5px 8px', fontSize: 13 }}
-                          placeholder="Tên vị thuốc..."
+                          placeholder="Tên mặt hàng..."
                           value={ing.name}
                           onChange={(e) => updateSrvIngredient(idx, { name: e.target.value })}
                         />
@@ -1367,7 +1367,7 @@ export default function PosTab({
                       if (e.target.value) addSupplyToSrv(e.target.value);
                     }}
                   >
-                    <option value="">+ Thêm vị thuốc từ kho...</option>
+                    <option value="">+ Thêm mặt hàng từ kho...</option>
                     {supplies.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
@@ -1483,7 +1483,7 @@ export default function PosTab({
               </button>
             </div>
             <div style={{ background: '#fff', border: '1px dashed var(--border-strong)', borderRadius: 10, padding: 14, fontSize: 12.5, color: '#111' }}>
-              <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 15 }}>{settings.shopName || 'Nhà thuốc Đông y Huệ Vương Đường'}</div>
+              <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 15 }}>{settings.shopName || 'Quản lý bán hàng thông minh'}</div>
               <div style={{ textAlign: 'center', fontSize: 11.5, color: '#555', marginBottom: 8 }}>{settings.slogan || 'Tinh hoa Y học Cổ truyền'}</div>
               <div style={{ borderTop: '1px dashed #ccc', paddingTop: 6, marginBottom: 6 }}>
                 <div><strong>Khách:</strong> {customerName.trim() || 'Khách lẻ'} {customerPhone ? `(${customerPhone})` : ''}</div>
