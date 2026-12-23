@@ -510,13 +510,24 @@ export default function ErpProTab({
                   Bảng chấm công &amp; Xét lương tháng
                 </h3>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input
-                    type="month"
-                    className="form-input"
-                    style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }}
+                  <select
+                    className="form-select"
+                    style={{ width: 'auto', padding: '4px 10px', fontSize: 12.5 }}
                     value={attMonth}
                     onChange={(e) => setAttMonth(e.target.value)}
-                  />
+                  >
+                    {Array.from({ length: 12 }).map((_, idx) => {
+                      const d = new Date();
+                      d.setMonth(d.getMonth() - idx);
+                      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                      const label = `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`;
+                      return (
+                        <option key={val} value={val}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </select>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
                     Xuất Excel
                   </button>
@@ -750,13 +761,24 @@ export default function ErpProTab({
                   Bảng chấm công &amp; Xét lương tháng
                 </h3>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input
-                    type="month"
-                    className="form-input"
-                    style={{ width: 'auto', padding: '4px 8px', fontSize: 12.5 }}
+                  <select
+                    className="form-select"
+                    style={{ width: 'auto', padding: '4px 10px', fontSize: 12.5 }}
                     value={attMonth}
                     onChange={(e) => setAttMonth(e.target.value)}
-                  />
+                  >
+                    {Array.from({ length: 12 }).map((_, idx) => {
+                      const d = new Date();
+                      d.setMonth(d.getMonth() - idx);
+                      const val = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                      const label = `Tháng ${d.getMonth() + 1}/${d.getFullYear()}`;
+                      return (
+                        <option key={val} value={val}>
+                          {label}
+                        </option>
+                      );
+                    })}
+                  </select>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportAttendanceCSV}>
                     Xuất Excel
                   </button>
