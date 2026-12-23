@@ -66,7 +66,7 @@ export default function PosTab({
   const [editingService, setEditingService] = useState(null);
   const [srvForm, setSrvForm] = useState({
     name: '',
-    duration: '100g khô',
+    duration: '1 phần',
     price: '',
     importPrice: '',
     dryWeight: '',
@@ -316,7 +316,7 @@ export default function PosTab({
         id: `sup-${foundSup.id}`,
         name: `${foundSup.name} (100g)`,
         price: pricePer100g > 0 ? pricePer100g : 20000,
-        duration: '100g khô',
+        duration: '1 phần',
         ingredients: [{ name: foundSup.name, grams: 100 }],
       });
       setBarcodeQuery('');
@@ -427,7 +427,7 @@ export default function PosTab({
     setEditingService('new');
     setSrvForm({
       name: '',
-      duration: '100g khô',
+      duration: '1 phần',
       price: '',
       importPrice: '',
       dryWeight: '',
@@ -441,7 +441,7 @@ export default function PosTab({
     setEditingService(srv.id);
     setSrvForm({
       name: srv.name,
-      duration: srv.duration || '100g khô',
+      duration: srv.duration || '1 phần',
       price: formatDots(srv.price),
       importPrice: srv.importPrice ? formatDots(srv.importPrice) : '',
       dryWeight: srv.dryWeight ? String(srv.dryWeight) : '',
@@ -1300,7 +1300,7 @@ export default function PosTab({
               <div style={{ background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: 'var(--radius-md)', padding: 12, marginBottom: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6, flexWrap: 'wrap' }}>
                   <label className="form-label" style={{ marginBottom: 0, color: 'var(--brand-primary)' }}>
-                    Thành phần nguyên liệu &amp; liều lượng ({(srvForm.ingredients || []).length} vị)
+                    Thành phần / Nguyên liệu ({(srvForm.ingredients || []).length})
                   </label>
                   {(srvForm.ingredients || []).length > 0 && (
                     <button
@@ -1380,7 +1380,7 @@ export default function PosTab({
                     style={{ padding: '6px 10px', fontSize: 12.5 }}
                     onClick={addCustomHerbToSrv}
                   >
-                    <Plus size={14} /> Vị ngoài
+                    <Plus size={14} /> Thành phần ngoài
                   </button>
                 </div>
               </div>
@@ -1411,7 +1411,7 @@ export default function PosTab({
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div className="form-group">
-                  <label className="form-label">Trọng lượng khô (g)</label>
+                  <label className="form-label">Định lượng / Trọng lượng (g)</label>
                   <input
                     type="number"
                     className="form-input tabular-nums"
@@ -1424,7 +1424,7 @@ export default function PosTab({
                   <label className="form-label">Quy cách / Thời lượng</label>
                   <input
                     className="form-input"
-                    placeholder="120g khô / 45 phút"
+                    placeholder="VD: 1 hộp / 1 cái / 100g"
                     value={srvForm.duration}
                     onChange={(e) => setSrvForm({ ...srvForm, duration: e.target.value })}
                   />
@@ -1451,9 +1451,9 @@ export default function PosTab({
                     className="btn btn-danger-soft"
                     onClick={() =>
                       onRequestConfirm({
-                        title: 'Xóa dịch vụ',
-                        message: 'Bạn có chắc chắn muốn xóa dịch vụ này khỏi thực đơn không?',
-                        confirmLabel: 'Xóa dịch vụ',
+                        title: 'Xóa sản phẩm / dịch vụ',
+                        message: 'Bạn có chắc chắn muốn xóa sản phẩm / dịch vụ này khỏi danh sách không?',
+                        confirmLabel: 'Xóa',
                         onConfirm: () => {
                           onDeleteService(editingService);
                           setEditingService(null);
@@ -1465,7 +1465,7 @@ export default function PosTab({
                   </button>
                 )}
                 <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
-                  {editingService === 'new' ? 'Lưu dịch vụ' : 'Lưu thay đổi'}
+                  {editingService === 'new' ? 'Lưu sản phẩm / dịch vụ' : 'Lưu thay đổi'}
                 </button>
               </div>
             </form>

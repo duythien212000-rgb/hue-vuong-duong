@@ -160,11 +160,14 @@ export async function verifySecurityPin(pin, uid, remoteHash = '') {
 }
 
 export const SERVICE_CATEGORIES = [
-  'Thuốc thang',
-  'Bài thuốc gia truyền',
-  'Cao - Hoàn - Tán',
-  'Châm cứu - Bấm huyệt',
-  'Khám & Tư vấn',
+  'Sản phẩm bán lẻ',
+  'Combo / Định lượng',
+  'Dịch vụ',
+  'Thực phẩm / Đồ uống',
+  'Mỹ phẩm / Làm đẹp',
+  'Thời trang / Phụ kiện',
+  'Sức khỏe / Dược phẩm',
+  'Khác',
 ];
 
 export const EXPENSE_CATEGORIES = [
