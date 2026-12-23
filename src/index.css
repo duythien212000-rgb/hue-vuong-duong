@@ -228,9 +228,12 @@ body {
 /* Main Content */
 .main-content {
   flex: 1;
-  padding: 16px 16px calc(116px + var(--safe-bottom));
+  padding: 16px 14px calc(116px + var(--safe-bottom));
   max-width: 1120px;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
   margin: 0 auto;
 }
 

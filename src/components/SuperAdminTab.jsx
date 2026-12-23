@@ -79,7 +79,7 @@ export default function SuperAdminTab({ localApi, onCopy }) {
         </div>
       )}
 
-      <div className="stats-grid" style={{ marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 10, marginBottom: 16 }}>
         <div className="card">
           <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>Tổng nhà thuốc đăng ký</div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 700, marginTop: 4 }}>
@@ -114,16 +114,16 @@ export default function SuperAdminTab({ localApi, onCopy }) {
         <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 8 }}>
           Gắn link này vào SePay / App Android nhận tiền của bạn: khi khách chuyển đúng nội dung <code>HVDG &lt;MÃ SHOP&gt;</code> (199k / 399k / 3.990k), hệ thống tự động gia hạn gói cho khách ngay lập tức!
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8 }}>
-          <div style={{ background: '#fff', padding: 8, borderRadius: 6, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-            <code style={{ fontSize: 11.5, wordBreak: 'break-all' }}>{saasWebhookUrl}</code>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onCopy(saasWebhookUrl, 'Đã sao chép Link Webhook SaaS')}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
+          <div style={{ background: '#fff', padding: 8, borderRadius: 6, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <code style={{ fontSize: 11.5, wordBreak: 'break-all', overflowWrap: 'anywhere', minWidth: 0 }}>{saasWebhookUrl}</code>
+            <button type="button" className="btn btn-secondary btn-sm" style={{ flexShrink: 0 }} onClick={() => onCopy(saasWebhookUrl, 'Đã sao chép Link Webhook SaaS')}>
               <Copy size={13} />
             </button>
           </div>
-          <div style={{ background: '#fff', padding: 8, borderRadius: 6, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-            <code style={{ fontSize: 11.5, wordBreak: 'break-all' }}>Secret: {data.saasWebhookSecret || '...'}</code>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => onCopy(data.saasWebhookSecret || '', 'Đã sao chép Secret SaaS')}>
+          <div style={{ background: '#fff', padding: 8, borderRadius: 6, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <code style={{ fontSize: 11.5, wordBreak: 'break-all', overflowWrap: 'anywhere', minWidth: 0 }}>Secret: {data.saasWebhookSecret || '...'}</code>
+            <button type="button" className="btn btn-secondary btn-sm" style={{ flexShrink: 0 }} onClick={() => onCopy(data.saasWebhookSecret || '', 'Đã sao chép Secret SaaS')}>
               <Copy size={13} />
             </button>
           </div>
@@ -133,11 +133,11 @@ export default function SuperAdminTab({ localApi, onCopy }) {
       <div className="card" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Danh sách Nhà thuốc / Khách hàng ({filteredStores.length})</h3>
-          <div style={{ position: 'relative', minWidth: 230 }}>
+          <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: '100%', minWidth: 0 }}>
             <Search size={15} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--text-muted)' }} />
             <input
               className="form-input"
-              style={{ paddingLeft: 32 }}
+              style={{ paddingLeft: 32, width: '100%', boxSizing: 'border-box' }}
               placeholder="Tìm tên shop, email, SĐT, mã..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
