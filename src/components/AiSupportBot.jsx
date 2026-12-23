@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, RotateCcw, Send, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ImagePlus, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 
 function normalizeText(str) {
   return String(str || '')
@@ -551,6 +551,7 @@ function renderFormattedText(text) {
 export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, isStaffShift = false }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [pendingImage, setPendingImage] = useState(null); // { dataUrl, name }
   const [mobileBottomOffset, setMobileBottomOffset] = useState(null);
   const [messages, setMessages] = useState(() => [
     {
@@ -559,11 +560,12 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
       topicId: null,
       text:
         'Chào bạn! Mình là **Trợ lý AI** 🤖\n' +
-        'Thắc mắc mục này điền gì, cài đặt ra sao hay thuật ngữ nào (COD, VietQR, TT78...), cứ nhắn tự nhiên để mình giải đáp ngay nhé!',
+        'Thắc mắc mục này điền gì, cài đặt ra sao hay thuật ngữ nào (COD, VietQR, TT78...), cứ nhắn hoặc **gửi/dán ảnh chụp màn hình** để mình giải đáp ngay nhé!',
       targetTab: null,
     },
   ]);
   const listRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const quickQuestions = useMemo(() => {
     if (isStaffShift) return STAFF_SAFE_QUICK;
@@ -606,22 +608,91 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
     };
   }, [activeTab]);
 
-  const askBot = (text) => {
+  const readImageAsDataUrl = (file) => {
+    if (!file || !file.type?.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 720;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setPendingImage({
+          dataUrl: canvas.toDataURL('image/jpeg', 0.8),
+          name: file.name || 'anh-chup-man-hinh.jpg',
+        });
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleImagePick = (e) => {
+    const file = e.target.files?.[0];
+    if (file) readImageAsDataUrl(file);
+    e.target.value = '';
+  };
+
+  const handlePaste = (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type?.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          readImageAsDataUrl(file);
+          break;
+        }
+      }
+    }
+  };
+
+  const askBot = (text, imageObj = null) => {
     const q = String(text || '').trim();
-    if (!q) return;
+    if (!q && !imageObj) return;
     const lastBot = [...messages].reverse().find((m) => m.role === 'bot');
-    const reply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null, isStaffShift);
+
+    let reply;
+    if (imageObj && !q) {
+      const tabEntry = KNOWLEDGE_BASE.find(
+        (e) => e.tabs.includes(activeTab) && (!isStaffShift || !STAFF_RESTRICTED_TOPICS.has(e.id))
+      );
+      reply = {
+        topicId: tabEntry?.id || null,
+        text:
+          `Mình đã nhận **ảnh chụp màn hình** bạn gửi 📸 (bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}**).\n` +
+          (tabEntry
+            ? `${tabEntry.answer}\n\nNếu trong ảnh là một lỗi hoặc ô cụ thể khác, bạn gõ thêm 1 câu ngắn (VD: *"ô này điền gì"*, *"không lưu được"*) để mình chỉ chính xác nhé!`
+            : 'Bạn hãy nhắn thêm 1 câu ngắn mô tả chỗ bạn đang vướng trong ảnh (VD: *"ô này điền gì"*, *"cách sửa chỗ này"*) để mình hướng dẫn chuẩn nhất nhé!'),
+        targetTab: tabEntry?.targetTab || null,
+      };
+    } else {
+      const rawReply = resolveBotAnswer(q, activeTab, lastBot?.topicId || null, isStaffShift);
+      reply = imageObj
+        ? {
+            ...rawReply,
+            text: `Mình đã nhận ảnh và câu hỏi của bạn 📸:\n\n${rawReply.text}`,
+          }
+        : rawReply;
+    }
+
     setMessages((prev) => [
       ...prev,
-      { id: `u_${Date.now()}`, role: 'user', text: q },
+      { id: `u_${Date.now()}`, role: 'user', text: q, image: imageObj?.dataUrl || '' },
       { id: `b_${Date.now() + 1}`, role: 'bot', topicId: reply.topicId, text: reply.text, targetTab: reply.targetTab },
     ]);
     setInput('');
+    setPendingImage(null);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    askBot(input);
+    askBot(input, pendingImage);
   };
 
   const handleReset = () => {
@@ -689,7 +760,14 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
                   </div>
                 )}
                 <div className={`ai-bot-bubble ${m.role}`}>
-                  {renderFormattedText(m.text)}
+                  {m.image && (
+                    <img
+                      src={m.image}
+                      alt="Ảnh khách hàng gửi"
+                      className="ai-bot-msg-img"
+                    />
+                  )}
+                  {m.text && renderFormattedText(m.text)}
                   {m.role === 'bot' && m.targetTab && m.targetTab !== activeTab && onNavigateTab && (
                     <button
                       type="button"
@@ -715,15 +793,57 @@ export default function AiSupportBot({ activeTab = 'overview', onNavigateTab, is
             ))}
           </div>
 
+          {pendingImage && (
+            <div className="ai-bot-pending-img-bar">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <img src={pendingImage.dataUrl} alt="Ảnh đính kèm" className="ai-bot-pending-thumb" />
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  Đã đính kèm ảnh • Có thể nhập thêm câu hỏi
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ padding: 4 }}
+                onClick={() => setPendingImage(null)}
+                aria-label="Xóa ảnh đính kèm"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="ai-bot-input-row">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handleImagePick}
+            />
+            <button
+              type="button"
+              className="ai-bot-attach-btn"
+              onClick={() => fileInputRef.current?.click()}
+              title="Gửi ảnh chụp màn hình"
+              aria-label="Đính kèm ảnh chụp màn hình"
+            >
+              <ImagePlus size={18} />
+            </button>
             <input
               type="text"
               className="ai-bot-input"
-              placeholder="Hỏi cách điền, cài đặt, sửa giao diện..."
+              placeholder="Hỏi hoặc dán ảnh (Ctrl+V)..."
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onPaste={handlePaste}
             />
-            <button type="submit" className="ai-bot-send-btn" disabled={!input.trim()} aria-label="Gửi câu hỏi">
+            <button
+              type="submit"
+              className="ai-bot-send-btn"
+              disabled={!input.trim() && !pendingImage}
+              aria-label="Gửi câu hỏi"
+            >
               <Send size={16} />
             </button>
           </form>
