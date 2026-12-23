@@ -26,7 +26,7 @@ const FALLBACK_PLANS = [
       'Toàn bộ tính năng Gói Cơ Bản',
       'Nhân sự, Phân quyền ẩn giá vốn & Bảng công xét lương',
       'Đẩy đơn thật 4 hãng (GHTK, GHN, Viettel Post, J&T)',
-      'Đa chi nhánh, Công nợ 2 chiều, Nhắc thuốc & Xuất HĐĐT (TT78)',
+      'Đa chi nhánh, Công nợ 2 chiều, Chăm sóc lại & Xuất HĐĐT (TT78)',
     ],
   },
   {

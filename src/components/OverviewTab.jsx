@@ -86,7 +86,7 @@ export default function OverviewTab({
     const byService = new Map();
     const bySlot = { 'Sáng (6–12h)': 0, 'Chiều (12–18h)': 0, 'Tối (18–24h)': 0 };
     for (const t of transfers) {
-      const name = (t.serviceName || 'Thuốc thang Đông y').trim();
+      const name = (t.serviceName || 'Đơn hàng tại quầy').trim();
       const prev = byService.get(name) || { name, count: 0, amount: 0 };
       prev.count += 1;
       prev.amount += Number(t.amount) || 0;
@@ -585,7 +585,7 @@ export default function OverviewTab({
 
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Cảnh báo dược liệu sắp hết</h3>
+              <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Cảnh báo tồn kho sắp hết</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('supplies')}>
                 Quản lý kho
               </button>

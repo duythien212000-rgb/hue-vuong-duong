@@ -885,7 +885,7 @@ export default function ErpProTab({
               <form onSubmit={handleCreateDebt} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <select className="form-select" value={debtForm.kind} onChange={(e) => setDebtForm({ ...debtForm, kind: e.target.value })}>
                   <option value="receivable">Khách hàng còn nợ (Phải thu)</option>
-                  <option value="payable">Nợ Nhà cung cấp dược liệu (Phải trả)</option>
+                  <option value="payable">Nợ Nhà cung cấp (Phải trả)</option>
                 </select>
                 <input className="form-input" placeholder="Tên khách / Nhà cung cấp *" required value={debtForm.partyName} onChange={(e) => setDebtForm({ ...debtForm, partyName: e.target.value })} />
                 <input className="form-input" placeholder="Số điện thoại" value={debtForm.phone} onChange={(e) => setDebtForm({ ...debtForm, phone: e.target.value })} />

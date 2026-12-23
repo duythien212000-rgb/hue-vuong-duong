@@ -214,7 +214,7 @@ export default function PosTab({
 
   const addPrescriptionToCart = () => {
     if (rxItems.length === 0 || rxSummary.totalSell <= 0) return;
-    const title = rxName.trim() || 'Đơn thuốc thang';
+    const title = rxName.trim() || 'Đơn hàng theo định lượng';
     const herbList = rxItems
       .filter((i) => i.name.trim())
       .map((i) => `${i.name.trim()} ${i.gramsPerThang}g`)
@@ -562,8 +562,8 @@ export default function PosTab({
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Kê đơn &amp; Bán thuốc Đông y</h2>
-          <p className="page-subtitle">Chọn sản phẩm mẫu hoặc tính giá đơn thuốc theo trọng lượng khô (gram)</p>
+          <h2 className="page-title">Bán hàng &amp; Tạo đơn (POS)</h2>
+          <p className="page-subtitle">Chọn sản phẩm mẫu hoặc tính giá combo / sản phẩm theo định lượng</p>
         </div>
         <button className="btn btn-secondary btn-sm" onClick={openAddService}>
           <Plus size={16} /> Thêm sản phẩm / DV
@@ -575,14 +575,14 @@ export default function PosTab({
           className={`chip ${posMode === 'menu' ? 'active' : ''}`}
           onClick={() => setPosMode('menu')}
         >
-          Bài thuốc &amp; Dịch vụ ({services.length})
+          Sản phẩm &amp; Dịch vụ ({services.length})
         </button>
         <button
           className={`chip ${posMode === 'prescription' ? 'active' : ''}`}
           onClick={() => setPosMode('prescription')}
         >
           <Calculator size={14} style={{ marginRight: 4, verticalAlign: -2 }} />
-          Tính giá đơn thuốc khô
+          Tính giá theo định lượng / Combo
         </button>
       </div>
 
@@ -654,10 +654,10 @@ export default function PosTab({
 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Tên sản phẩm / Đơn thuốc</label>
+                <label className="form-label">Tên sản phẩm / Combo</label>
                 <input
                   className="form-input"
-                  placeholder="VD: Bài thuốc Bổ khí dưỡng huyết"
+                  placeholder="VD: Combo Chăm sóc / Sản phẩm A"
                   value={rxName}
                   onChange={(e) => setRxName(e.target.value)}
                 />
@@ -1290,7 +1290,7 @@ export default function PosTab({
                 <input
                   className="form-input"
                   required
-                  placeholder="VD: Bài thuốc Bổ Trung Ích Khí"
+                  placeholder="VD: Sản phẩm bán chạy / Combo B"
                   value={srvForm.name}
                   onChange={(e) => setSrvForm({ ...srvForm, name: e.target.value })}
                 />

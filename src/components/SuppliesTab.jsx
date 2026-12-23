@@ -150,7 +150,7 @@ export default function SuppliesTab({
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Dược liệu &amp; Giá nhập kho</h2>
+          <h2 className="page-title">Kho hàng &amp; Giá nhập</h2>
           <p className="page-subtitle">
             Quản lý giá nhập hàng hóa, tồn kho theo đơn vị/trọng lượng &amp; chi phí nhập thuốc
           </p>
@@ -160,7 +160,7 @@ export default function SuppliesTab({
             <Package size={15} /> Thêm mặt hàng
           </button>
           <button className="btn btn-primary btn-sm" onClick={onOpenQuickExpense}>
-            <Plus size={16} /> Ghi chi nhập thuốc
+            <Plus size={16} /> Ghi chi nhập hàng
           </button>
         </div>
       </div>
@@ -192,7 +192,7 @@ export default function SuppliesTab({
             <div>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Kiểm kho thực tế &amp; Cân bằng hao hụt</h3>
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Nhập số lượng đếm thực tế ở hũ/tủ thuốc để tính chênh lệch và cân bằng lại sổ kho
+                Nhập số lượng đếm thực tế ở kệ/tủ hàng để tính chênh lệch và cân bằng lại sổ kho
               </div>
             </div>
             <button
@@ -564,7 +564,7 @@ export default function SuppliesTab({
             </div>
             <form onSubmit={handleSaveSupply}>
               <div className="form-group">
-                <label className="form-label">Tên mặt hàng / Dược liệu *</label>
+                <label className="form-label">Tên mặt hàng / Sản phẩm *</label>
                 <input
                   className="form-input"
                   required
