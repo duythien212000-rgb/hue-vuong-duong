@@ -520,7 +520,7 @@ export default function ErpProTab({
                               </select>
                             ) : (
                               <span className="badge badge-neutral">
-                                {roleOptions.find((r) => r.id === st.role)?.label || st.role}
+                                {(roleOptions.find((r) => r.id === st.role)?.label || st.role).replace(/\s*\([^)]*\)/g, '').trim()}
                               </span>
                             )}
                           </div>
