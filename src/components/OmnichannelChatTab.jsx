@@ -16,34 +16,20 @@ import {
 import { formatVND } from '../data/store';
 import { localApi } from '../firebase';
 
+import BrandIcon from './BrandIcon';
+
 const PLATFORM_META = {
-  facebook: { label: 'Facebook', color: '#1877F2', bg: '#EFF6FF', badge: 'f' },
-  zalo: { label: 'Zalo OA', color: '#0068FF', bg: '#EFF6FF', badge: 'Z' },
-  shopee: { label: 'Shopee', color: '#EE4D2D', bg: '#FFF7ED', badge: 'S' },
-  instagram: { label: 'Instagram', color: '#E1306C', bg: '#FDF2F8', badge: 'IG' },
+  facebook: { label: 'Facebook', color: '#1877F2', bg: '#EFF6FF' },
+  zalo: { label: 'Zalo OA', color: '#0068FF', bg: '#EFF6FF' },
+  shopee: { label: 'Shopee', color: '#EE4D2D', bg: '#FFF7ED' },
+  tiktok: { label: 'TikTok Shop', color: '#111827', bg: '#F8FAFC' },
+  lazada: { label: 'Lazada', color: '#0F146D', bg: '#EEF2FF' },
+  tiki: { label: 'Tiki', color: '#1A94FF', bg: '#EFF6FF' },
+  instagram: { label: 'Instagram', color: '#E1306C', bg: '#FDF2F8' },
 };
 
-function PlatformBadgeIcon({ platform, size = 18 }) {
-  const pm = PLATFORM_META[platform] || PLATFORM_META.facebook;
-  return (
-    <span
-      style={{
-        width: size,
-        height: size,
-        borderRadius: 6,
-        background: pm.color,
-        color: '#fff',
-        fontSize: Math.max(9, Math.floor(size * 0.56)),
-        fontWeight: 900,
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-      }}
-    >
-      {pm.badge}
-    </span>
-  );
+function PlatformBadgeIcon({ platform, size = 20 }) {
+  return <BrandIcon brand={platform} size={size} />;
 }
 
 export default function OmnichannelChatTab({

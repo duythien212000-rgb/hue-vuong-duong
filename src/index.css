@@ -271,8 +271,65 @@ body {
 
 @media (min-width: 900px) {
   .main-content {
-    padding: 24px 32px 98px;
+    padding: 0 28px 98px;
   }
+}
+
+.mobile-search-only {
+  display: block;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 900px) {
+  .mobile-search-only {
+    display: none;
+  }
+}
+
+/* Sticky SaaS Top Utility Bar (Desktop) */
+.workspace-topbar {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .workspace-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 10px 28px;
+    margin: 0 -28px 18px;
+  }
+}
+
+.topbar-search-btn {
+  flex: 1 1 320px;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.topbar-search-btn:hover {
+  border-color: var(--brand-primary);
+  background: #FFFFFF;
 }
 
 /* Mobile Bottom Nav */

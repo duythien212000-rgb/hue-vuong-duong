@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  PRINT_PAPER_SIZES,
   SERVICE_CATEGORIES,
   VIETQR_BANKS,
   calcDryWeightPrice,
@@ -1680,77 +1681,118 @@ export default function PosTab({
         </div>
       )}
 
-      {showReceiptPreview && (
-        <div className="modal-backdrop" onClick={() => setShowReceiptPreview(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700 }}>Xem trước Hóa đơn (K80)</h3>
-              <button className="btn btn-ghost btn-sm" onClick={() => setShowReceiptPreview(false)}>
-                <X size={18} />
-              </button>
-            </div>
-            <div style={{ background: '#fff', border: '1px dashed var(--border-strong)', borderRadius: 10, padding: 14, fontSize: 12.5, color: '#111' }}>
-              <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 15 }}>{settings.shopName || 'Quản lý bán hàng thông minh'}</div>
-              <div style={{ textAlign: 'center', fontSize: 11.5, color: '#555', marginBottom: 8 }}>{settings.slogan || 'Tinh hoa Y học Cổ truyền'}</div>
-              <div style={{ borderTop: '1px dashed #ccc', paddingTop: 6, marginBottom: 6 }}>
-                <div><strong>Khách:</strong> {customerName.trim() || 'Khách lẻ'} {customerPhone ? `(${customerPhone})` : ''}</div>
-                <div><strong>Ngày:</strong> {new Date().toLocaleString('vi-VN')}</div>
+      {showReceiptPreview && (() => {
+        const activePaper = settings?.printPaperSize || 'K80';
+        return (
+          <div className="modal-backdrop" onClick={() => setShowReceiptPreview(false)}>
+            <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700 }}>
+                  Xem trước Hóa đơn ({activePaper})
+                </h3>
+                <button className="btn btn-ghost btn-sm" onClick={() => setShowReceiptPreview(false)}>
+                  <X size={18} />
+                </button>
               </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 8 }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px dashed #ccc', textAlign: 'left' }}>
-                    <th style={{ padding: '4px 0' }}>Mục</th>
-                    <th style={{ padding: '4px 0', textAlign: 'right' }}>SL</th>
-                    <th style={{ padding: '4px 0', textAlign: 'right' }}>Tiền</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {cart.map((c) => (
-                    <tr key={c.id} style={{ borderBottom: '1px dashed #eee' }}>
-                      <td style={{ padding: '4px 0' }}>{c.name}</td>
-                      <td style={{ padding: '4px 0', textAlign: 'right' }}>{c.qty}</td>
-                      <td style={{ padding: '4px 0', textAlign: 'right' }}>{formatVND(c.price * c.qty)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div style={{ textAlign: 'right', fontWeight: 700, fontSize: 15 }}>TỔNG CỘNG: {formatVND(finalTotal)}</div>
-              {qrUrl && (
-                <div style={{ textAlign: 'center', marginTop: 10 }}>
-                  <img src={qrUrl} alt="QR" style={{ width: 130, height: 130, borderRadius: 6 }} />
-                  <div style={{ fontSize: 11, color: '#555' }}>{settings.bankId} {settings.accountNumber} — {settings.accountName}</div>
+              <div style={{ background: '#fff', border: '1px dashed var(--border-strong)', borderRadius: 10, padding: 14, fontSize: 12.5, color: '#0F172A' }}>
+                {settings.printLogoOnReceipt !== false && (
+                  <>
+                    <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{settings.shopName || 'Quản lý bán hàng thông minh'}</div>
+                    {settings.slogan && <div style={{ textAlign: 'center', fontSize: 11.5, color: '#475569', marginBottom: 4 }}>{settings.slogan}</div>}
+                  </>
+                )}
+                {settings.printShowAddress !== false && (settings.address || settings.ownerPhone) && (
+                  <div style={{ textAlign: 'center', fontSize: 11, color: '#64748B', marginBottom: 6 }}>
+                    {[settings.address, settings.ownerPhone].filter(Boolean).join(' • ')}
+                  </div>
+                )}
+                <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 13.5, letterSpacing: '0.03em', margin: '4px 0 6px' }}>
+                  {settings.receiptTitle || 'HÓA ĐƠN BÁN HÀNG'}
                 </div>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowReceiptPreview(false)}>
-                Đóng
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ flex: 1 }}
-                onClick={() =>
-                  printReceiptWindow({
-                    shopName: settings.shopName,
-                    slogan: settings.slogan,
-                    customerName: customerName.trim() || 'Khách lẻ',
-                    customerPhone: customerPhone.trim(),
-                    serviceName: serviceSummary,
-                    items: cart.map((c) => ({ name: c.name, qty: c.qty, amount: c.price * c.qty })),
-                    totalAmount: finalTotal,
-                    qrUrl,
-                    transferContent: transferNote,
-                    bankInfo: `${settings.bankId} ${settings.accountNumber} - ${settings.accountName}`,
-                  })
-                }
-              >
-                <Printer size={15} /> In ngay
-              </button>
+                <div style={{ borderTop: '1px dashed #CBD5E1', paddingTop: 6, marginBottom: 6 }}>
+                  {settings.printShowCustomer !== false && (
+                    <div><strong>Khách:</strong> {customerName.trim() || 'Khách lẻ'} {customerPhone ? `(${customerPhone})` : ''}</div>
+                  )}
+                  <div><strong>Ngày:</strong> {new Date().toLocaleString('vi-VN')}</div>
+                </div>
+                <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 8 }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px dashed #CBD5E1', textAlign: 'left' }}>
+                      <th style={{ padding: '4px 0' }}>Mục</th>
+                      <th style={{ padding: '4px 0', textAlign: 'right' }}>SL</th>
+                      <th style={{ padding: '4px 0', textAlign: 'right' }}>Tiền</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cart.map((c) => (
+                      <tr key={c.id} style={{ borderBottom: '1px dashed #E2E8F0' }}>
+                        <td style={{ padding: '4px 0' }}>{c.name}</td>
+                        <td style={{ padding: '4px 0', textAlign: 'right' }}>{c.qty}</td>
+                        <td style={{ padding: '4px 0', textAlign: 'right' }}>{formatVND(c.price * c.qty)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div style={{ textAlign: 'right', fontWeight: 800, fontSize: 15 }}>TỔNG CỘNG: {formatVND(finalTotal)}</div>
+                {settings.printShowQr !== false && qrUrl && (
+                  <div style={{ textAlign: 'center', marginTop: 10 }}>
+                    <img src={qrUrl} alt="QR" style={{ width: 130, height: 130, borderRadius: 6 }} />
+                    <div style={{ fontSize: 11, color: '#475569' }}>{settings.bankId} {settings.accountNumber} — {settings.accountName}</div>
+                  </div>
+                )}
+                {settings.receiptNote && (
+                  <div style={{ textAlign: 'center', fontSize: 11, fontStyle: 'italic', color: '#475569', marginTop: 8 }}>{settings.receiptNote}</div>
+                )}
+                <div style={{ textAlign: 'center', fontSize: 11.5, fontWeight: 700, marginTop: 4 }}>
+                  {settings.receiptFooter || 'Cảm ơn quý khách & hẹn gặp lại!'}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+                {PRINT_PAPER_SIZES.map((sz) => (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    className={`btn btn-sm ${activePaper === sz.id ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ flex: '1 1 auto', fontSize: 12 }}
+                    onClick={() =>
+                      printReceiptWindow({
+                        shopName: settings.shopName,
+                        slogan: settings.slogan,
+                        address: settings.address,
+                        phone: settings.ownerPhone,
+                        customerName: customerName.trim() || 'Khách lẻ',
+                        customerPhone: customerPhone.trim(),
+                        staffName: activeStaff?.name || 'Chủ cửa hàng',
+                        serviceName: serviceSummary,
+                        items: cart.map((c) => ({ name: c.name, sku: c.sku, qty: c.qty, amount: c.price * c.qty })),
+                        totalAmount: finalTotal,
+                        discountAmount,
+                        taxPct: vatRate,
+                        taxAmount: vatAmount,
+                        qrUrl,
+                        transferContent: transferNote,
+                        bankInfo: `${settings.bankId} ${settings.accountNumber} - ${settings.accountName}`,
+                        paperSize: sz.id,
+                        printStyle: settings.printStyle || 'modern',
+                        receiptTitle: settings.receiptTitle || 'HÓA ĐƠN BÁN HÀNG',
+                        receiptNote: settings.receiptNote,
+                        receiptFooter: settings.receiptFooter,
+                        showLogo: settings.printLogoOnReceipt !== false,
+                        showAddress: settings.printShowAddress !== false,
+                        showStaff: settings.printShowStaff !== false,
+                        showCustomer: settings.printShowCustomer !== false,
+                        showQr: settings.printShowQr !== false,
+                      })
+                    }
+                  >
+                    <Printer size={13} /> In {sz.id}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

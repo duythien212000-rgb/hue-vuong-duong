@@ -15,10 +15,15 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  PRINT_DESIGN_STYLES,
+  PRINT_DOC_TYPES,
+  PRINT_PAPER_SIZES,
   VIETQR_BANKS,
   formatOrderCode,
+  formatVND,
   getVietQRUrl,
   hasSecurityPin,
+  printReceiptWindow,
   saveSecurityPin,
   verifySecurityPin,
 } from '../data/store';
@@ -69,6 +74,16 @@ export default function SettingsTab({
     orderSuffix: settings.orderSuffix || '',
     receiptFooter: settings.receiptFooter || 'Cảm ơn quý khách & hẹn gặp lại!',
     printLogoOnReceipt: settings.printLogoOnReceipt !== false,
+    printDocType: settings.printDocType || 'pos',
+    printPaperSize: settings.printPaperSize || 'K80',
+    printStyle: settings.printStyle || 'modern',
+    receiptTitle: settings.receiptTitle || 'HÓA ĐƠN BÁN HÀNG',
+    receiptNote: settings.receiptNote || 'Quý khách vui lòng kiểm tra hóa đơn trước khi rời quầy.',
+    printShowAddress: settings.printShowAddress !== false,
+    printShowStaff: settings.printShowStaff !== false,
+    printShowCustomer: settings.printShowCustomer !== false,
+    printShowSku: Boolean(settings.printShowSku),
+    printShowQr: settings.printShowQr !== false,
     defaultTaxPct: settings.defaultTaxPct ?? 0,
     priceIncludesTax: Boolean(settings.priceIncludesTax),
     fefoEnabled: settings.fefoEnabled !== false,
@@ -92,6 +107,16 @@ export default function SettingsTab({
       orderSuffix: settings.orderSuffix ?? prev.orderSuffix ?? '',
       receiptFooter: settings.receiptFooter || prev.receiptFooter || 'Cảm ơn quý khách & hẹn gặp lại!',
       printLogoOnReceipt: settings.printLogoOnReceipt !== false,
+      printDocType: settings.printDocType || prev.printDocType || 'pos',
+      printPaperSize: settings.printPaperSize || prev.printPaperSize || 'K80',
+      printStyle: settings.printStyle || prev.printStyle || 'modern',
+      receiptTitle: settings.receiptTitle || prev.receiptTitle || 'HÓA ĐƠN BÁN HÀNG',
+      receiptNote: settings.receiptNote ?? prev.receiptNote ?? 'Quý khách vui lòng kiểm tra hóa đơn trước khi rời quầy.',
+      printShowAddress: settings.printShowAddress ?? prev.printShowAddress ?? true,
+      printShowStaff: settings.printShowStaff ?? prev.printShowStaff ?? true,
+      printShowCustomer: settings.printShowCustomer ?? prev.printShowCustomer ?? true,
+      printShowSku: settings.printShowSku ?? prev.printShowSku ?? false,
+      printShowQr: settings.printShowQr ?? prev.printShowQr ?? true,
       defaultTaxPct: settings.defaultTaxPct ?? prev.defaultTaxPct ?? 0,
       priceIncludesTax: settings.priceIncludesTax ?? prev.priceIncludesTax ?? false,
       fefoEnabled: settings.fefoEnabled ?? prev.fefoEnabled ?? true,
@@ -137,6 +162,16 @@ export default function SettingsTab({
         orderSuffix: form.orderSuffix,
         receiptFooter: form.receiptFooter,
         printLogoOnReceipt: form.printLogoOnReceipt,
+        printDocType: form.printDocType,
+        printPaperSize: form.printPaperSize,
+        printStyle: form.printStyle,
+        receiptTitle: form.receiptTitle,
+        receiptNote: form.receiptNote,
+        printShowAddress: Boolean(form.printShowAddress),
+        printShowStaff: Boolean(form.printShowStaff),
+        printShowCustomer: Boolean(form.printShowCustomer),
+        printShowSku: Boolean(form.printShowSku),
+        printShowQr: Boolean(form.printShowQr),
         defaultTaxPct: Number(form.defaultTaxPct) || 0,
         priceIncludesTax: Boolean(form.priceIncludesTax),
         fefoEnabled: Boolean(form.fefoEnabled),
@@ -397,24 +432,253 @@ export default function SettingsTab({
             </div>
           )}
 
-          {section === 'prints' && (
-            <form onSubmit={handleSaveGeneral} className="card">
-              <h3 style={{ margin: '0 0 12px', fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Printer size={18} color="var(--brand-primary)" /> Cấu hình Mẫu in Hóa đơn K80 &amp; Phiếu gửi
-              </h3>
-              <div className="form-group">
-                <label className="form-label">Lời chào chân hóa đơn (In ở cuối bill K80)</label>
-                <input className="form-input" value={form.receiptFooter} onChange={(e) => setForm({ ...form, receiptFooter: e.target.value })} />
-              </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, marginBottom: 14, cursor: 'pointer' }}>
-                <input type="checkbox" checked={form.printLogoOnReceipt} onChange={(e) => setForm({ ...form, printLogoOnReceipt: e.target.checked })} />
-                Hiển thị Tên cửa hàng &amp; Slogan thương hiệu ở đầu phiếu in
-              </label>
-              <button type="submit" className="btn btn-primary" disabled={savingGeneral}>
-                <CheckCircle2 size={15} /> Lưu cấu hình Mẫu in
-              </button>
-            </form>
-          )}
+          {section === 'prints' && (() => {
+            const pSize = form.printPaperSize || 'K80';
+            const pStyle = form.printStyle || 'modern';
+            const docLabel = (PRINT_DOC_TYPES.find((d) => d.id === (form.printDocType || 'pos')) || PRINT_DOC_TYPES[0]).label;
+            const previewMaxW = pSize === 'K58' ? 230 : pSize === 'K80' ? 300 : pSize === 'LABEL' ? 230 : 420;
+            const isClassic = pStyle === 'classic';
+            return (
+              <form onSubmit={handleSaveGeneral} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                    <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Printer size={18} color="var(--brand-primary)" /> Thiết lập Mẫu in &amp; Kích thước Hóa đơn
+                    </h3>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() =>
+                        printReceiptWindow({
+                          shopName: settings.shopName,
+                          slogan: settings.slogan,
+                          address: form.address,
+                          phone: form.ownerPhone,
+                          customerName: 'Nguyễn Minh Anh',
+                          customerPhone: '0909 123 456',
+                          staffName: 'Thu ngân Ca sáng',
+                          orderCode: formatOrderCode(form, 1026),
+                          items: [
+                            { name: 'Sản phẩm mẫu 01', sku: 'SP01', qty: 2, amount: 300000 },
+                            { name: 'Combo chăm sóc đặc biệt', sku: 'CB02', qty: 1, amount: 250000 },
+                          ],
+                          totalAmount: 550000,
+                          taxPct: Number(form.defaultTaxPct) || 0,
+                          taxAmount: Math.round(550000 * (Number(form.defaultTaxPct) || 0) / 100),
+                          qrUrl: previewQR,
+                          transferContent: `${formatOrderCode(form, 1026)}`,
+                          bankInfo: form.accountNumber ? `${form.bankId} ${form.accountNumber} - ${form.accountName}` : '',
+                          paperSize: pSize,
+                          printStyle: pStyle,
+                          receiptTitle: form.receiptTitle || 'HÓA ĐƠN BÁN HÀNG',
+                          receiptNote: form.receiptNote,
+                          receiptFooter: form.receiptFooter,
+                          showLogo: form.printLogoOnReceipt,
+                          showAddress: form.printShowAddress,
+                          showStaff: form.printShowStaff,
+                          showCustomer: form.printShowCustomer,
+                          showQr: form.printShowQr,
+                        })
+                      }
+                    >
+                      <Printer size={14} /> In thử mẫu này
+                    </button>
+                  </div>
+
+                  {/* 6 loại mẫu phiếu in */}
+                  <div className="form-group">
+                    <label className="form-label">1. Loại mẫu phiếu in</label>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {PRINT_DOC_TYPES.map((dt) => (
+                        <button
+                          key={dt.id}
+                          type="button"
+                          className={`chip ${form.printDocType === dt.id ? 'active' : ''}`}
+                          onClick={() => setForm({ ...form, printDocType: dt.id })}
+                        >
+                          {dt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 5 Khổ giấy chuẩn Sapo */}
+                  <div className="form-group">
+                    <label className="form-label">2. Chọn khổ giấy / Kích thước in mặc định</label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
+                      {PRINT_PAPER_SIZES.map((sz) => {
+                        const active = pSize === sz.id;
+                        return (
+                          <button
+                            key={sz.id}
+                            type="button"
+                            onClick={() => setForm({ ...form, printPaperSize: sz.id })}
+                            style={{
+                              padding: '8px 10px',
+                              borderRadius: 8,
+                              border: active ? '2px solid var(--brand-primary)' : '1px solid var(--border-hairline)',
+                              background: active ? 'var(--brand-primary-soft)' : '#fff',
+                              color: active ? 'var(--brand-primary)' : 'var(--text-primary)',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div style={{ fontWeight: 700, fontSize: 13 }}>{sz.label}</div>
+                            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{sz.desc}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 3 Phong cách thiết kế */}
+                  <div className="form-group">
+                    <label className="form-label">3. Mẫu thiết kế giao diện hóa đơn</label>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {PRINT_DESIGN_STYLES.map((st) => (
+                        <button
+                          key={st.id}
+                          type="button"
+                          className={`chip ${pStyle === st.id ? 'active' : ''}`}
+                          onClick={() => setForm({ ...form, printStyle: st.id })}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Tùy biến nội dung & bật/tắt */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Tiêu đề phiếu in</label>
+                      <input className="form-input" value={form.receiptTitle} onChange={(e) => setForm({ ...form, receiptTitle: e.target.value })} />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Lời chào chân hóa đơn</label>
+                      <input className="form-input" value={form.receiptFooter} onChange={(e) => setForm({ ...form, receiptFooter: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="form-group" style={{ marginTop: 10 }}>
+                    <label className="form-label">Lưu ý cửa hàng (chính sách đổi trả / kiểm tra hàng)</label>
+                    <input className="form-input" value={form.receiptNote} onChange={(e) => setForm({ ...form, receiptNote: e.target.value })} />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 8, marginBottom: 14 }}>
+                    {[
+                      { key: 'printLogoOnReceipt', label: 'Hiện Logo, Tên shop & Slogan' },
+                      { key: 'printShowAddress', label: 'Hiện Địa chỉ & SĐT cửa hàng' },
+                      { key: 'printShowStaff', label: 'Hiện Nhân viên / Thu ngân' },
+                      { key: 'printShowCustomer', label: 'Hiện Tên & SĐT khách hàng' },
+                      { key: 'printShowSku', label: 'Hiện Mã SKU cạnh tên hàng' },
+                      { key: 'printShowQr', label: 'Hiện Mã VietQR thanh toán' },
+                    ].map((tog) => (
+                      <label key={tog.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 500, cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(form[tog.key])}
+                          onChange={(e) => setForm({ ...form, [tog.key]: e.target.checked })}
+                        />
+                        {tog.label}
+                      </label>
+                    ))}
+                  </div>
+
+                  <button type="submit" className="btn btn-primary" disabled={savingGeneral}>
+                    <CheckCircle2 size={15} /> {savingGeneral ? 'Đang lưu...' : 'Lưu cấu hình Mẫu in'}
+                  </button>
+                </div>
+
+                {/* Live Preview trực tiếp theo đúng Khổ giấy & Mẫu */}
+                <div className="card" style={{ background: '#F1F5F9' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
+                      Xem trước trực tiếp ({docLabel} • Khổ {pSize})
+                    </strong>
+                    <span className="badge badge-neutral">Live Preview</span>
+                  </div>
+                  <div
+                    style={{
+                      width: '100%',
+                      maxWidth: previewMaxW,
+                      margin: '0 auto',
+                      background: '#FFFFFF',
+                      border: '1px solid #CBD5E1',
+                      borderRadius: 6,
+                      padding: pSize === 'K58' ? 12 : 18,
+                      color: '#0F172A',
+                      fontSize: pSize === 'K58' ? 11 : 12.5,
+                      boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
+                    }}
+                  >
+                    {form.printLogoOnReceipt && (
+                      <div style={{ textAlign: 'center', marginBottom: 6 }}>
+                        <div style={{ fontWeight: 800, fontSize: pSize === 'K58' ? 13 : 15 }}>{settings.shopName || 'Cửa hàng của bạn'}</div>
+                        {settings.slogan && <div style={{ fontSize: 11, color: '#475569' }}>{settings.slogan}</div>}
+                      </div>
+                    )}
+                    {form.printShowAddress && (form.address || form.ownerPhone) && (
+                      <div style={{ textAlign: 'center', fontSize: 11, color: '#475569', marginBottom: 6 }}>
+                        {[form.address, form.ownerPhone].filter(Boolean).join(' • ')}
+                      </div>
+                    )}
+                    <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 13.5, letterSpacing: '0.03em', margin: '6px 0' }}>
+                      {form.receiptTitle || 'HÓA ĐƠN BÁN HÀNG'}
+                    </div>
+                    <div style={{ borderTop: '1px dashed #CBD5E1', borderBottom: '1px dashed #CBD5E1', padding: '5px 0', margin: '6px 0', fontSize: 11.5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Số phiếu: <strong>{formatOrderCode(form, 1026)}</strong></span>
+                        <span>{new Date().toLocaleDateString('vi-VN')}</span>
+                      </div>
+                      {form.printShowStaff && <div>Thu ngân: Ca sáng</div>}
+                      {form.printShowCustomer && <div>Khách: <strong>Nguyễn Minh Anh</strong> (0909 123 456)</div>}
+                    </div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', margin: '8px 0', fontSize: 11.5 }}>
+                      <thead>
+                        <tr style={{ background: isClassic ? '#F1F5F9' : 'transparent' }}>
+                          {isClassic && <th style={{ border: '1px solid #334155', padding: 4 }}>STT</th>}
+                          <th style={{ border: isClassic ? '1px solid #334155' : 'none', borderBottom: '1px solid #94A3B8', padding: 4, textAlign: 'left' }}>Sản phẩm</th>
+                          <th style={{ border: isClassic ? '1px solid #334155' : 'none', borderBottom: '1px solid #94A3B8', padding: 4, textAlign: 'right' }}>SL</th>
+                          <th style={{ border: isClassic ? '1px solid #334155' : 'none', borderBottom: '1px solid #94A3B8', padding: 4, textAlign: 'right' }}>Thành tiền</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          { name: 'Sản phẩm mẫu 01', sku: 'SP01', qty: 2, amt: 300000 },
+                          { name: 'Combo cao cấp 02', sku: 'CB02', qty: 1, amt: 250000 },
+                        ].map((row, idx) => (
+                          <tr key={row.sku}>
+                            {isClassic && <td style={{ border: '1px solid #334155', padding: 4, textAlign: 'center' }}>{idx + 1}</td>}
+                            <td style={{ border: isClassic ? '1px solid #334155' : 'none', borderBottom: '1px dashed #E2E8F0', padding: 4 }}>
+                              {row.name} {form.printShowSku && <span style={{ color: '#64748B' }}>[{row.sku}]</span>}
+                            </td>
+                            <td style={{ border: isClassic ? '1px solid #334155' : 'none', borderBottom: '1px dashed #E2E8F0', padding: 4, textAlign: 'right' }}>{row.qty}</td>
+                            <td style={{ border: isClassic ? '1px solid #334155' : 'none', borderBottom: '1px dashed #E2E8F0', padding: 4, textAlign: 'right' }}>{formatVND(row.amt)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div style={{ textAlign: 'right', fontWeight: 800, fontSize: 14 }}>
+                      TỔNG CỘNG: {formatVND(550000)}
+                    </div>
+                    {form.printShowQr && previewQR && (
+                      <div style={{ textAlign: 'center', marginTop: 8, paddingTop: 8, borderTop: '1px dashed #CBD5E1' }}>
+                        <img src={previewQR} alt="VietQR" style={{ width: 96, height: 96, borderRadius: 6 }} />
+                      </div>
+                    )}
+                    {form.receiptNote && (
+                      <div style={{ textAlign: 'center', fontSize: 10.5, fontStyle: 'italic', color: '#475569', marginTop: 6 }}>
+                        {form.receiptNote}
+                      </div>
+                    )}
+                    <div style={{ textAlign: 'center', fontSize: 11.5, fontWeight: 700, marginTop: 4 }}>
+                      {form.receiptFooter || 'Cảm ơn quý khách & hẹn gặp lại!'}
+                    </div>
+                  </div>
+                </div>
+              </form>
+            );
+          })()}
 
           {section === 'backup' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

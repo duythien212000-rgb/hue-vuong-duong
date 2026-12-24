@@ -557,30 +557,119 @@ export function estimateShippingQuotes(weightGram = 500, zone = 'inter') {
   return carriers.sort((a, b) => a.fee - b.fee);
 }
 
-export function printReceiptWindow({ shopName, slogan, customerName, customerPhone, serviceName, items = [], totalAmount, qrUrl, transferContent, bankInfo }) {
-  const win = window.open('', '_blank', 'width=420,height=720');
-  if (!win) return false;
-  const rowsHtml = items.length
-    ? items.map((i) => `<tr><td>${i.name}</td><td style="text-align:right">${i.qty || i.grams + 'g'}</td><td style="text-align:right">${formatVND(i.amount || 0)}</td></tr>`).join('')
-    : `<tr><td>${serviceName || 'Đơn hàng tại quầy'}</td><td style="text-align:right">1</td><td style="text-align:right">${formatVND(totalAmount)}</td></tr>`;
+export const PRINT_PAPER_SIZES = [
+  { id: 'K58', label: 'K58 (58mm)', widthCss: '54mm', fontSize: '10.5px', desc: 'Máy in bill mini cầm tay / Bluetooth' },
+  { id: 'K80', label: 'K80 (80mm)', widthCss: '76mm', fontSize: '12px', desc: 'Máy in bill nhiệt tiêu chuẩn tại quầy' },
+  { id: 'A5', label: 'A5 (148×210)', widthCss: '142mm', fontSize: '12.5px', desc: 'Hóa đơn bán hàng / Phiếu thu chi nửa trang' },
+  { id: 'A4', label: 'A4 (210×297)', widthCss: '198mm', fontSize: '13px', desc: 'Hóa đơn VAT / Biên bản bàn giao đầy đủ' },
+  { id: 'LABEL', label: 'Tem 50×30mm', widthCss: '52mm', fontSize: '10px', desc: 'Tem mã vạch dán sản phẩm & túi hàng' },
+];
 
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Hóa đơn ${shopName}</title>
-  <style>body{font-family:Arial,sans-serif;width:76mm;margin:0 auto;padding:8px;color:#111;font-size:12px}
-  h2,p{margin:2px 0;text-align:center}table{width:100%;border-collapse:collapse;margin:8px 0}
-  td,th{border-bottom:1px dashed #ccc;padding:4px 0;font-size:11.5px}.total{font-size:15px;font-weight:bold;text-align:right;margin-top:6px}
-  .qr{text-align:center;margin-top:8px}.qr img{width:140px;height:140px}@media print{button{display:none}}</style></head>
+export const PRINT_DOC_TYPES = [
+  { id: 'pos', label: 'Hóa đơn bán hàng (POS)' },
+  { id: 'order', label: 'Hóa đơn đặt hàng' },
+  { id: 'shipping', label: 'Phiếu giao hàng' },
+  { id: 'import', label: 'Phiếu nhập hàng NCC' },
+  { id: 'voucher', label: 'Phiếu thu / Phiếu chi' },
+  { id: 'barcode', label: 'Tem mã vạch sản phẩm' },
+];
+
+export const PRINT_DESIGN_STYLES = [
+  { id: 'modern', label: 'Hiện đại (SaaS)' },
+  { id: 'classic', label: 'Chuẩn lưới VAT' },
+  { id: 'compact', label: 'Nhiệt tối giản' },
+];
+
+export function printReceiptWindow({
+  shopName,
+  slogan,
+  address,
+  phone,
+  customerName,
+  customerPhone,
+  staffName,
+  orderCode,
+  serviceName,
+  items = [],
+  totalAmount,
+  discountAmount = 0,
+  taxPct = 0,
+  taxAmount = 0,
+  qrUrl,
+  transferContent,
+  bankInfo,
+  paperSize = 'K80',
+  printStyle = 'modern',
+  receiptTitle = 'HÓA ĐƠN BÁN HÀNG',
+  receiptNote = 'Quý khách vui lòng kiểm tra hóa đơn trước khi rời quầy',
+  receiptFooter = 'CẢM ƠN QUÝ KHÁCH & HẸN GẶP LẠI!',
+  showLogo = true,
+  showAddress = true,
+  showStaff = true,
+  showCustomer = true,
+  showQr = true,
+}) {
+  const sizeSpec = PRINT_PAPER_SIZES.find((p) => p.id === paperSize) || PRINT_PAPER_SIZES[1];
+  const win = window.open('', '_blank', 'width=820,height=760');
+  if (!win) return false;
+  const isClassic = printStyle === 'classic';
+  const rowsHtml = items.length
+    ? items
+        .map(
+          (i, idx) => `<tr>
+            ${isClassic ? `<td style="text-align:center">${idx + 1}</td>` : ''}
+            <td>${i.name}${i.sku ? ` <small style="color:#666">[${i.sku}]</small>` : ''}</td>
+            <td style="text-align:right">${i.qty || (i.grams ? i.grams + 'g' : 1)}</td>
+            <td style="text-align:right">${formatVND(i.amount || 0)}</td>
+          </tr>`
+        )
+        .join('')
+    : `<tr>${isClassic ? '<td style="text-align:center">1</td>' : ''}<td>${serviceName || 'Đơn hàng tại quầy'}</td><td style="text-align:right">1</td><td style="text-align:right">${formatVND(totalAmount)}</td></tr>`;
+
+  const tdBorder = isClassic ? '1px solid #333' : '1px dashed #CBD5E1';
+  const winW = sizeSpec.widthCss;
+
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${receiptTitle} — ${shopName}</title>
+  <style>
+    @page { margin: 4mm; }
+    body { font-family: 'Be Vietnam Pro', Arial, sans-serif; width: ${winW}; max-width: 100%; margin: 0 auto; padding: 10px; color: #0F172A; font-size: ${sizeSpec.fontSize}; line-height: 1.45; }
+    h1,h2,p { margin: 2px 0; text-align: center; }
+    .meta { border-top: 1px dashed #CBD5E1; border-bottom: 1px dashed #CBD5E1; padding: 6px 0; margin: 8px 0; font-size: 0.92em; }
+    .meta div { display: flex; justify-content: space-between; gap: 6px; }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+    th, td { border-bottom: ${tdBorder}; ${isClassic ? 'border: 1px solid #333; padding: 5px 6px;' : 'padding: 5px 2px;'} font-size: 0.92em; }
+    th { ${isClassic ? 'background: #F1F5F9;' : ''} font-weight: 700; }
+    .totals { margin-top: 6px; text-align: right; }
+    .grand { font-size: 1.25em; font-weight: 800; margin-top: 4px; color: #0F172A; }
+    .qr { text-align: center; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #CBD5E1; }
+    .qr img { width: 132px; height: 132px; border-radius: 6px; }
+    @media print { .no-print { display: none; } body { padding: 0; } }
+  </style></head>
   <body>
-    <h2>${shopName || 'Quản lý bán hàng thông minh'}</h2>
-    <p style="font-size:11px;color:#555">${slogan || 'Giải pháp bán hàng, kho vận & tài chính toàn diện'}</p>
-    <hr/>
-    <p style="text-align:left"><strong>Khách:</strong> ${customerName || 'Khách lẻ'} ${customerPhone ? `(${customerPhone})` : ''}</p>
-    <p style="text-align:left"><strong>Ngày:</strong> ${new Date().toLocaleString('vi-VN')}</p>
-    <table><thead><tr><th style="text-align:left">Sản phẩm / Dịch vụ</th><th style="text-align:right">SL</th><th style="text-align:right">Tiền</th></tr></thead>
-    <tbody>${rowsHtml}</tbody></table>
-    <div class="total">TỔNG CỘNG: ${formatVND(totalAmount)}</div>
-    ${qrUrl ? `<div class="qr"><img src="${qrUrl}" alt="QR"/><div style="font-size:10.5px">${bankInfo || ''}<br/>ND: ${transferContent || ''}</div></div>` : ''}
-    <p style="margin-top:10px;font-size:11px">Cảm ơn quý khách &amp; hẹn gặp lại!</p>
-    <div style="text-align:center;margin-top:10px"><button onclick="window.print()">In hóa đơn</button></div>
+    ${showLogo ? `<h2>${shopName || 'Quản lý bán hàng thông minh'}</h2>` : ''}
+    ${showLogo && slogan ? `<p style="font-size:0.88em;color:#475569">${slogan}</p>` : ''}
+    ${showAddress && (address || phone) ? `<p style="font-size:0.85em;color:#475569">${[address, phone].filter(Boolean).join(' • ')}</p>` : ''}
+    <h1 style="font-size:1.15em;margin:8px 0 4px;letter-spacing:0.03em">${receiptTitle}</h1>
+    <div class="meta">
+      <div><span>Số phiếu: <strong>${orderCode || '#' + Date.now().toString().slice(-6)}</strong></span><span>Khổ: ${sizeSpec.id}</span></div>
+      <div><span>Ngày: ${new Date().toLocaleString('vi-VN')}</span>${showStaff && staffName ? `<span>Thu ngân: ${staffName}</span>` : ''}</div>
+      ${showCustomer ? `<div><span>Khách: <strong>${customerName || 'Khách lẻ'}</strong></span><span>${customerPhone || ''}</span></div>` : ''}
+    </div>
+    <table>
+      <thead><tr>${isClassic ? '<th style="width:28px;text-align:center">STT</th>' : ''}<th style="text-align:left">Sản phẩm / DV</th><th style="text-align:right">SL</th><th style="text-align:right">Thành tiền</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <div class="totals">
+      ${discountAmount > 0 ? `<div>Giảm giá: -${formatVND(discountAmount)}</div>` : ''}
+      ${taxPct > 0 ? `<div>Thuế VAT (${taxPct}%): ${formatVND(taxAmount)}</div>` : ''}
+      <div class="grand">TỔNG CỘNG: ${formatVND(totalAmount)}</div>
+    </div>
+    ${showQr && qrUrl ? `<div class="qr"><img src="${qrUrl}" alt="VietQR"/><div style="font-size:0.85em;color:#475569">${bankInfo || ''}<br/>ND: ${transferContent || ''}</div></div>` : ''}
+    ${receiptNote ? `<p style="margin-top:8px;font-size:0.84em;font-style:italic;color:#475569">${receiptNote}</p>` : ''}
+    <p style="margin-top:6px;font-size:0.9em;font-weight:700">${receiptFooter}</p>
+    <div class="no-print" style="text-align:center;margin-top:14px">
+      <button onclick="window.print()" style="padding:8px 18px;background:#0066FF;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer">In hóa đơn (${sizeSpec.label})</button>
+    </div>
   </body></html>`);
   win.document.close();
   setTimeout(() => win.print(), 300);

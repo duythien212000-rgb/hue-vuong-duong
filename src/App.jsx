@@ -14,6 +14,7 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  BarChart3,
   Briefcase,
   Building2,
   Camera,
@@ -22,6 +23,7 @@ import {
   Crown,
   Download,
   ExternalLink,
+  HelpCircle,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -95,13 +97,16 @@ import SettingsTab from './components/SettingsTab';
 import ThemeTab from './components/ThemeTab';
 import AiSupportBot from './components/AiSupportBot';
 import OmnichannelChatTab from './components/OmnichannelChatTab';
+import ReportsTab from './components/ReportsTab';
+import BrandIcon from './components/BrandIcon';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard, group: 'VẬN HÀNH CỐT LÕI', color: '#15803D', bg: '#DCFCE7' },
   { id: 'pos', label: 'Bán hàng (POS)', icon: ShoppingCart, group: 'VẬN HÀNH CỐT LÕI', color: '#16A34A', bg: '#DCFCE7' },
-  { id: 'bank', label: 'Tiền vào TK', icon: Wallet, group: 'VẬN HÀNH CỐT LÕI', color: '#0D9488', bg: '#CCFBF1' },
+  { id: 'bank', label: 'Sổ quỹ & Tiền TK', icon: Wallet, group: 'VẬN HÀNH CỐT LÕI', color: '#0D9488', bg: '#CCFBF1' },
   { id: 'supplies', label: 'Kho & Giá nhập', icon: Package, group: 'VẬN HÀNH CỐT LÕI', color: '#7C3AED', bg: '#EDE9FE' },
   { id: 'shipping', label: 'Vận chuyển & COD', icon: Truck, group: 'VẬN HÀNH CỐT LÕI', color: '#EA580C', bg: '#FFEDD5' },
+  { id: 'reports', label: 'Báo cáo', icon: BarChart3, group: 'VẬN HÀNH CỐT LÕI', color: '#0EA5E9', bg: '#E0F2FE' },
   { id: 'customers', label: 'Khách hàng (CRM)', icon: Users, group: 'KÊNH & CHĂM SÓC', color: '#D97706', bg: '#FEF3C7' },
   { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare, group: 'KÊNH & CHĂM SÓC', color: '#2563EB', bg: '#DBEAFE' },
   { id: 'erp', label: 'Quản trị Pro', icon: Briefcase, group: 'KÊNH & CHĂM SÓC', color: '#4F46E5', bg: '#E0E7FF' },
@@ -2729,6 +2734,49 @@ export default function App() {
               </div>
             );
           })}
+
+          {!isStaffRestricted && (
+            <>
+              <div style={{ marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '8px 10px 4px', textTransform: 'uppercase' }}>
+                  KẾ TOÁN &amp; THUẾ
+                </div>
+                <button type="button" className="nav-item" onClick={() => setActiveTab('erp')}>
+                  <BrandIcon brand="invoice" size={18} />
+                  <span>Hóa đơn điện tử</span>
+                </button>
+                <button type="button" className="nav-item" onClick={() => setActiveTab('bank')}>
+                  <BrandIcon brand="accounting" size={18} />
+                  <span>Sổ quỹ Thu Chi</span>
+                </button>
+              </div>
+
+              <div style={{ marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '8px 10px 4px', textTransform: 'uppercase' }}>
+                  KÊNH BÁN HÀNG
+                </div>
+                {[
+                  { brand: 'pos', label: 'POS Tại quầy', tab: 'pos' },
+                  { brand: 'tiktok', label: 'TikTok Shop', tab: 'omnichannel' },
+                  { brand: 'facebook', label: 'Facebook', tab: 'omnichannel' },
+                  { brand: 'lazada', label: 'Lazada', tab: 'omnichannel' },
+                  { brand: 'shopee', label: 'Shopee', tab: 'omnichannel' },
+                  { brand: 'tiki', label: 'Tiki', tab: 'omnichannel' },
+                  { brand: 'zalo', label: 'Zalo OA', tab: 'omnichannel' },
+                ].map((ch) => (
+                  <button
+                    key={ch.brand}
+                    type="button"
+                    className="nav-item"
+                    onClick={() => setActiveTab(ch.tab)}
+                  >
+                    <BrandIcon brand={ch.brand} size={18} />
+                    <span>{ch.label}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </nav>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
@@ -2802,33 +2850,73 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div className="workspace-topbar">
+          <button
+            type="button"
+            className="topbar-search-btn"
+            onClick={() => { setQuickSearchQuery(''); setQuickSearchOpen(true); }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Search size={14} color="var(--brand-primary)" />
+              Tìm nhanh đơn hàng, sản phẩm, khách hàng, vận đơn...
+            </span>
+            <kbd style={{ fontSize: 11, padding: '2px 6px', borderRadius: 5, background: '#fff', border: '1px solid var(--border-hairline)', color: 'var(--text-secondary)' }}>
+              Ctrl + K
+            </kbd>
+          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ color: 'var(--text-secondary)', fontSize: 12.5 }}
+              onClick={() => setActiveTab('settings')}
+              title="Mẫu in & Cấu hình"
+            >
+              <HelpCircle size={15} /> Cấu hình &amp; Mẫu in
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setShowShopQR(true)}
+            >
+              <QrCode size={14} /> QR Quầy
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '4px 10px', borderRadius: 99, background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', fontSize: 12.5, fontWeight: 600 }}>
+              <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--brand-primary)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
+                {(user?.displayName || settings?.shopName || 'A').trim().slice(0, 1).toUpperCase()}
+              </span>
+              <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {activeStaff ? `Ca: ${activeStaff.name}` : (user?.displayName || settings?.shopName || 'Chủ cửa hàng')}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mobile-search-only">
           <button
             type="button"
             onClick={() => { setQuickSearchQuery(''); setQuickSearchOpen(true); }}
             style={{
-              flex: '1 1 260px',
+              width: '100%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 10,
               padding: '9px 14px',
-              borderRadius: 12,
+              borderRadius: 10,
               border: '1px solid var(--border-hairline)',
               background: '#fff',
               color: 'var(--text-muted)',
               fontSize: 13,
               cursor: 'pointer',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+              boxShadow: 'var(--shadow-xs)',
             }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               <Search size={15} color="var(--brand-primary)" />
-              Tìm nhanh đơn hàng, sản phẩm, khách hàng, vận đơn...
+              Tìm nhanh đơn hàng, sản phẩm, khách hàng...
             </span>
-            <kbd style={{ fontSize: 11, padding: '2px 6px', borderRadius: 6, background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', color: 'var(--text-secondary)' }}>
-              Ctrl + K
-            </kbd>
           </button>
         </div>
         {mirrorRestoreAvailable && (
@@ -3078,6 +3166,15 @@ export default function App() {
             onDeleteShipment={handleDeleteShipment}
             onSaveSettings={handleSaveSettings}
             onRequestConfirm={setConfirmDialog}
+          />
+        )}
+        {activeTab === 'reports' && (
+          <ReportsTab
+            transfers={transfers}
+            expenses={expenses}
+            supplies={supplies}
+            shipments={shipments}
+            customers={customers}
           />
         )}
         {activeTab === 'erp' && (
