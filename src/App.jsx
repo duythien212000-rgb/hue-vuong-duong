@@ -2735,7 +2735,7 @@ export default function App() {
             );
           })}
 
-          {!isStaffRestricted && (
+          {!hideCost && (
             <>
               <div style={{ marginBottom: 4 }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '8px 10px 4px', textTransform: 'uppercase' }}>
