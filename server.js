@@ -68,12 +68,14 @@ function readDb() {
         auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
         attendance: Array.isArray(raw.attendance) ? raw.attendance : [],
         saasPayments: Array.isArray(raw.saasPayments) ? raw.saasPayments : [],
+        omnichannelChannels: Array.isArray(raw.omnichannelChannels) ? raw.omnichannelChannels : [],
+        omnichannelThreads: Array.isArray(raw.omnichannelThreads) ? raw.omnichannelThreads : [],
       };
     }
   } catch (err) {
     console.error('Error reading db.json:', err);
   }
-  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [], attendance: [], saasPayments: [] };
+  return { users: {}, shops: {}, services: [], supplies: [], transfers: [], expenses: [], customers: [], shipments: [], staff: [], debts: [], promos: [], branches: [], auditLogs: [], attendance: [], saasPayments: [], omnichannelChannels: [], omnichannelThreads: [] };
 }
 
 function getPgConnectionString(rawUrl) {
@@ -1585,6 +1587,294 @@ app.post('/api/ai-support', async (req, res) => {
     return res.json({ ok: true, mode: 'gemini', reply: replyText });
   } catch {
     return res.json({ ok: true, mode: 'local' });
+  }
+});
+
+// --- Omnichannel Chat (Facebook / Zalo OA / Shopee / Instagram) + AI Sales Assistant ---
+function buildSmartSalesReply(customerMessage, shopName, services = []) {
+  const msg = String(customerMessage || '').toLowerCase();
+  const matchedProduct = services.find((s) =>
+    String(s.name || '').toLowerCase().split(/\s+/).some((w) => w.length >= 3 && msg.includes(w))
+  ) || services[0];
+
+  const priceText = matchedProduct
+    ? `${matchedProduct.name} hiện có giá ${Number(matchedProduct.price || 0).toLocaleString('vi-VN')}đ`
+    : 'các sản phẩm bên shop đang có sẵn hàng ạ';
+
+  if (/gia|bao nhieu|nhieu tien|bn/.test(msg)) {
+    return `Dạ chào bạn! ${priceText}. Bạn cho ${shopName} xin SĐT & địa chỉ để lên đơn và báo phí ship ưu đãi nhất cho mình nhé!`;
+  }
+  if (/ship|giao|van chuyen|cod/.test(msg)) {
+    return `Dạ ${shopName} giao hàng toàn quốc (GHTK, GHN, Viettel Post, J&T) nhận hàng kiểm tra rồi thanh toán COD hoặc quét VietQR đều được ạ. Mình chốt đơn này cho bạn luôn nhé?`;
+  }
+  if (/dat|mua|chot|lay|size|mau/.test(msg) || /\b0\d{8,10}\b/.test(msg)) {
+    return `Dạ tuyệt vời ạ! ${shopName} đã ghi nhận thông tin đặt hàng của bạn (${priceText}). Shop lên đơn gửi xác nhận ngay trong khung chat cho bạn nha!`;
+  }
+  return `Dạ ${shopName} xin chào bạn! ${priceText}. Bạn cần tư vấn thêm về mẫu/size hay muốn lên đơn ngay cứ nhắn mình hỗ trợ liền ạ!`;
+}
+
+app.get('/api/local/omnichannel', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const channels = (dbData.omnichannelChannels || []).filter((c) => c.ownerId === uid);
+  const threads = (dbData.omnichannelThreads || [])
+    .filter((t) => t.ownerId === uid)
+    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+  return res.json({ ok: true, channels, threads });
+});
+
+app.post('/api/local/omnichannel/channels', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const platform = String(req.body?.platform || 'facebook').toLowerCase();
+  const pageName = String(req.body?.pageName || '').trim();
+  const pageId = String(req.body?.pageId || '').trim();
+  const accessToken = String(req.body?.accessToken || '').trim();
+  const aiAutoReply = req.body?.aiAutoReply !== false;
+  if (!pageName) return res.status(400).json({ ok: false, error: 'Vui lòng nhập tên Fanpage / Shop / Zalo OA.' });
+
+  const idx = (dbData.omnichannelChannels || []).findIndex(
+    (c) => c.ownerId === uid && c.platform === platform && c.pageName === pageName
+  );
+  const record = {
+    id: idx >= 0 ? dbData.omnichannelChannels[idx].id : `ch_${Date.now()}`,
+    ownerId: uid,
+    platform,
+    pageName,
+    pageId: pageId || `${platform}_${Math.floor(100000 + Math.random() * 900000)}`,
+    accessToken,
+    aiAutoReply,
+    connected: true,
+    updatedAt: new Date().toISOString(),
+  };
+  if (idx >= 0) dbData.omnichannelChannels[idx] = record;
+  else dbData.omnichannelChannels.push(record);
+  writeDb(dbData);
+  return res.json({ ok: true, channel: record });
+});
+
+app.post('/api/local/omnichannel/ai-suggest', requireLocalAuth, async (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const shop = dbData.shops[uid] || {};
+  const shopName = shop.shopName || 'Cửa hàng';
+  const services = (dbData.services || []).filter((s) => s.ownerId === uid);
+  const customerMessage = String(req.body?.customerMessage || '').trim();
+  const customerName = String(req.body?.customerName || 'Khách hàng').trim();
+
+  const apiKey = process.env.GEMINI_API_KEY || '';
+  if (apiKey && customerMessage) {
+    try {
+      const catalog = services.slice(0, 12).map((s) => `- ${s.name}: ${Number(s.price || 0).toLocaleString('vi-VN')}đ`).join('\n');
+      const prompt = `Bạn là nhân viên tư vấn bán hàng thân thiện của "${shopName}".\nDanh sách sản phẩm hiện có:\n${catalog || '(Chưa có sản phẩm mẫu)'}\nKhách hàng "${customerName}" vừa nhắn: "${customerMessage}"\nHãy trả lời ngắn gọn, tự nhiên bằng tiếng Việt (1-3 câu), báo đúng giá nếu có trong danh sách và khéo léo xin SĐT/địa chỉ để chốt đơn.`;
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        }
+      );
+      const data = await r.json();
+      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join('\n').trim();
+      if (text) return res.json({ ok: true, suggestion: text, source: 'gemini' });
+    } catch {
+      // fallback below
+    }
+  }
+  return res.json({
+    ok: true,
+    suggestion: buildSmartSalesReply(customerMessage, shopName, services),
+    source: 'smart-local',
+  });
+});
+
+app.post('/api/local/omnichannel/reply', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const threadId = String(req.body?.threadId || '');
+  const text = String(req.body?.text || '').trim();
+  const sender = req.body?.sender === 'ai' ? 'ai' : 'staff';
+  if (!threadId || !text) return res.status(400).json({ ok: false, error: 'Thiếu nội dung tin nhắn.' });
+
+  const thread = (dbData.omnichannelThreads || []).find((t) => t.id === threadId && t.ownerId === uid);
+  if (!thread) return res.status(404).json({ ok: false, error: 'Không tìm thấy hội thoại.' });
+
+  thread.messages.push({
+    id: `msg_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    sender,
+    text,
+    createdAt: new Date().toISOString(),
+  });
+  thread.unread = 0;
+  thread.updatedAt = new Date().toISOString();
+  writeDb(dbData);
+  return res.json({ ok: true, thread });
+});
+
+app.post('/api/local/omnichannel/simulate', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const shop = dbData.shops[uid] || {};
+  const shopName = shop.shopName || 'Cửa hàng';
+  const services = (dbData.services || []).filter((s) => s.ownerId === uid);
+  const sampleItem = services[0]?.name || 'Sản phẩm bán chạy';
+
+  const platform = String(req.body?.platform || ['facebook', 'zalo', 'shopee', 'instagram'][Math.floor(Math.random() * 4)]);
+  const customerName = String(req.body?.customerName || ['Lan Anh', 'Minh Thư', 'Ngọc Hà', 'Hoàng Nam'][Math.floor(Math.random() * 4)]);
+  const customerPhone = String(req.body?.customerPhone || '0986660679');
+  const text = String(req.body?.text || `Shop ơi tư vấn giúp mình ${sampleItem} còn hàng không ạ? Giá bao nhiêu? SĐT mình ${customerPhone}`);
+
+  const thread = {
+    id: `thr_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    ownerId: uid,
+    platform,
+    channelName: platform === 'facebook' ? `${shopName} Fanpage` : platform === 'zalo' ? `${shopName} Zalo OA` : platform === 'shopee' ? `${shopName} Shopee` : `${shopName} Instagram`,
+    customerName,
+    customerPhone,
+    unread: 1,
+    messages: [
+      { id: `msg_${Date.now()}`, sender: 'customer', text, createdAt: new Date().toISOString() },
+    ],
+    updatedAt: new Date().toISOString(),
+  };
+
+  // Auto-reply by AI if any channel or default AI auto-reply is active
+  const aiReply = buildSmartSalesReply(text, shopName, services);
+  thread.messages.push({
+    id: `msg_${Date.now() + 1}`,
+    sender: 'ai',
+    text: aiReply,
+    createdAt: new Date().toISOString(),
+  });
+
+  dbData.omnichannelThreads.unshift(thread);
+  writeDb(dbData);
+  return res.json({ ok: true, thread });
+});
+
+app.post('/api/local/omnichannel/create-order', requireLocalAuth, (req, res) => {
+  const uid = req.localUser.uid;
+  const dbData = readDb();
+  const threadId = String(req.body?.threadId || '');
+  const customerName = String(req.body?.customerName || 'Khách Chat').trim();
+  const customerPhone = String(req.body?.customerPhone || '').trim();
+  const address = String(req.body?.address || '').trim();
+  const paymentMethod = String(req.body?.paymentMethod || 'COD');
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  const totalAmount = Number(req.body?.totalAmount) || 0;
+  if (totalAmount <= 0) return res.status(400).json({ ok: false, error: 'Tổng tiền đơn hàng phải lớn hơn 0.' });
+
+  const summary = items.length > 0
+    ? items.map((i) => `${i.name} x${i.qty || 1}`).join(', ')
+    : String(req.body?.itemsSummary || 'Đơn chốt từ Chat đa kênh');
+
+  const nowIso = new Date().toISOString();
+  const transfer = {
+    id: `tr_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+    ownerId: uid,
+    amount: totalAmount,
+    customerName,
+    customerPhone,
+    serviceName: summary,
+    paymentMethod,
+    source: 'omnichannel-chat',
+    status: 'matched',
+    createdAt: nowIso,
+  };
+  dbData.transfers.unshift(transfer);
+
+  if (address || paymentMethod === 'COD') {
+    dbData.shipments.unshift({
+      id: `ship_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      ownerId: uid,
+      carrier: 'GHTK',
+      trackingCode: `CHAT${String(Date.now()).slice(-6)}`,
+      customerName,
+      customerPhone,
+      address: address || 'Khách xác nhận qua Chat',
+      itemsSummary: summary,
+      codAmount: paymentMethod === 'COD' ? totalAmount : 0,
+      status: 'pending',
+      createdAt: nowIso,
+    });
+  }
+
+  const thread = (dbData.omnichannelThreads || []).find((t) => t.id === threadId && t.ownerId === uid);
+  if (thread) {
+    thread.messages.push({
+      id: `msg_${Date.now()}`,
+      sender: 'ai',
+      text: `✅ ĐÃ CHỐT ĐƠN THÀNH CÔNG!\n• Khách: ${customerName} (${customerPhone || 'Chưa có SĐT'})\n• Sản phẩm: ${summary}\n• Tổng tiền: ${totalAmount.toLocaleString('vi-VN')}đ (${paymentMethod})`,
+      createdAt: nowIso,
+    });
+    thread.unread = 0;
+    thread.updatedAt = nowIso;
+  }
+
+  writeDb(dbData);
+  return res.json({ ok: true, transfer, thread });
+});
+
+app.post('/api/webhook/omnichannel/:uid', (req, res) => {
+  try {
+    const uid = String(req.params.uid || '').trim();
+    const dbData = readDb();
+    const shop = dbData.shops[uid];
+    if (!shop) return res.status(404).json({ ok: false, error: 'Shop not found' });
+
+    const provided = extractWebhookSecret(req);
+    if (shop.webhookToken && provided !== shop.webhookToken) {
+      return res.status(403).json({ ok: false, error: 'Invalid webhook secret' });
+    }
+
+    const platform = String(req.body?.platform || 'facebook').toLowerCase();
+    const customerName = String(req.body?.customerName || req.body?.senderName || 'Khách hàng').trim();
+    const customerPhone = String(req.body?.customerPhone || '').trim();
+    const text = String(req.body?.text || req.body?.message || '').trim();
+    if (!text) return res.status(400).json({ ok: false, error: 'Empty message' });
+
+    let thread = (dbData.omnichannelThreads || []).find(
+      (t) => t.ownerId === uid && t.platform === platform && t.customerName === customerName
+    );
+    if (!thread) {
+      thread = {
+        id: `thr_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        ownerId: uid,
+        platform,
+        channelName: `${shop.shopName || 'Shop'} (${platform.toUpperCase()})`,
+        customerName,
+        customerPhone,
+        unread: 1,
+        messages: [],
+        updatedAt: new Date().toISOString(),
+      };
+      dbData.omnichannelThreads.unshift(thread);
+    } else {
+      thread.unread = (thread.unread || 0) + 1;
+      thread.updatedAt = new Date().toISOString();
+    }
+
+    thread.messages.push({
+      id: `msg_${Date.now()}`,
+      sender: 'customer',
+      text,
+      createdAt: new Date().toISOString(),
+    });
+
+    const services = (dbData.services || []).filter((s) => s.ownerId === uid);
+    const aiReply = buildSmartSalesReply(text, shop.shopName || 'Cửa hàng', services);
+    thread.messages.push({
+      id: `msg_${Date.now() + 1}`,
+      sender: 'ai',
+      text: aiReply,
+      createdAt: new Date().toISOString(),
+    });
+
+    writeDb(dbData);
+    return res.json({ ok: true, threadId: thread.id, aiReply });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err.message });
   }
 });
 

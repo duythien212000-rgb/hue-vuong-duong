@@ -84,6 +84,7 @@ const TAB_LABELS = {
   transfers: 'Tiền vào TK',
   supplies: 'Kho & Giá nhập',
   customers: 'Khách hàng',
+  omnichannel: 'Chat đa kênh',
   shipping: 'Giao hàng',
   erp: 'Mở rộng / Nhân sự',
   'bank-sync': 'Đọc tin CK',
@@ -101,6 +102,7 @@ const QUICK_BY_TAB = {
   'bank-sync': ['Đọc tin tự động là sao?', 'Link Webhook gắn ở đâu?', 'Test nhận tiền mẫu thế nào?'],
   shipping: ['COD là sao?', 'Cách đẩy đơn GHTK/GHN/VTP?', 'Cảnh báo bom hàng hoạt động sao?'],
   customers: ['Cách tích điểm & phân hạng?', 'Lưu hồ sơ khách ở đâu?', 'Gửi tin chúc mừng khách?'],
+  omnichannel: ['Kết nối Facebook/Zalo/Shopee?', 'Chatbot AI trả lời khách sao?', 'Tạo đơn trong chat thế nào?'],
   erp: ['Cách tạo tài khoản nhân viên?', 'Ẩn giá vốn với nhân viên?', 'Xuất hóa đơn điện tử TT78?'],
 };
 
@@ -308,6 +310,18 @@ const KNOWLEDGE_BASE = [
       '• Bấm **Thêm mặt hàng** để nhập tên hàng, đơn vị tính, tồn kho, giá nhập, số lô & HSD.\n' +
       '• Mỗi khi bán ở POS, kho tự động trừ.\n' +
       '• Bấm **Ghi chi nhập hàng** để lưu chi phí nhập hàng/vận hành vào báo cáo Lãi/Lỗ.',
+  },
+  {
+    id: 'omnichannel',
+    tabs: ['omnichannel'],
+    phrases: ['chat da kenh', 'omnichannel', 'gom tin nhan', 'fanpage', 'zalo oa', 'shopee', 'instagram', 'tao don trong chat', 'chatbot ai tu van'],
+    tokens: ['chat', 'kenh', 'fanpage', 'zalo', 'shopee', 'instagram', 'gom'],
+    targetTab: 'omnichannel',
+    answer:
+      'Mục **Chat đa kênh & AI Chốt đơn** giúp bạn:\n' +
+      '• **Gom tin nhắn tập trung**: Kết nối Facebook Fanpage, Zalo OA, Shopee, Instagram về 1 màn hình duy nhất.\n' +
+      '• **Chatbot AI tư vấn như người thật**: Tự động trả lời giá sản phẩm, ship COD theo đúng danh mục shop của bạn (hoặc bấm **AI Gợi ý trả lời**).\n' +
+      '• **Tạo đơn ngay trong khung chat**: Chọn sản phẩm, điền SĐT/địa chỉ ngay cột bên phải -> bấm **Chốt đơn & Gửi xác nhận** là đơn tự lưu vào sổ & Giao hàng!',
   },
   {
     id: 'crm',

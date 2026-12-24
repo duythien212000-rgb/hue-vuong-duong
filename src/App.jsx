@@ -25,6 +25,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  MessageSquare,
   MessageSquareText,
   Package,
   Palette,
@@ -90,6 +91,7 @@ import SuppliesTab from './components/SuppliesTab';
 import SettingsTab from './components/SettingsTab';
 import ThemeTab from './components/ThemeTab';
 import AiSupportBot from './components/AiSupportBot';
+import OmnichannelChatTab from './components/OmnichannelChatTab';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
@@ -97,6 +99,7 @@ const NAV_ITEMS = [
   { id: 'bank', label: 'Tiền vào TK', icon: Building2 },
   { id: 'supplies', label: 'Kho & Giá nhập', icon: Package },
   { id: 'customers', label: 'Khách hàng', icon: Users },
+  { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare },
   { id: 'shipping', label: 'Giao hàng COD', icon: Truck },
   { id: 'erp', label: 'Quản trị Pro', icon: Briefcase },
   { id: 'theme', label: 'Giao diện', icon: Palette },
@@ -2850,6 +2853,16 @@ export default function App() {
             settings={settings}
             defaultLogo={logoImg}
             onSaveSettings={handleSaveSettings}
+          />
+        )}
+        {activeTab === 'omnichannel' && (
+          <OmnichannelChatTab
+            user={user}
+            settings={settings}
+            services={services}
+            onOrderCreated={() => loadLocalShopState(user)}
+            onShowToast={showToast}
+            onCopy={handleCopy}
           />
         )}
         {activeTab === 'superadmin' && isSuperAdmin && (
