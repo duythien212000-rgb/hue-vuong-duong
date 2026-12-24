@@ -33,6 +33,7 @@ import {
   printBatchShippingLabels,
   printHandoverManifest,
 } from '../data/store';
+import CarrierLogo from './CarrierLogo';
 
 const PIPELINE_STAGES = [
   { id: 'pending', label: 'Chờ lấy hàng', bg: '#FEF3C7', color: '#92400E', icon: Clock },
@@ -691,14 +692,14 @@ export default function ShippingTab({
         </>
       )}
 
-      {subTab === 'carriers' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {CARRIER_CATALOG.map((c) => {
-            const connected = isCarrierConnected(c.id);
-            const isAgg = c.id === 'EXPRESS_ALL';
-            return (
+      {subTab === 'carriers' && (() => {
+        const aggCarrier = CARRIER_CATALOG.find((x) => x.id === 'EXPRESS_ALL');
+        const directCarriers = CARRIER_CATALOG.filter((x) => x.id !== 'EXPRESS_ALL');
+        const aggConnected = aggCarrier ? isCarrierConnected(aggCarrier.id) : false;
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {aggCarrier && (
               <div
-                key={c.id}
                 className="card"
                 style={{
                   display: 'flex',
@@ -706,55 +707,122 @@ export default function ShippingTab({
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: 12,
-                  borderColor: isAgg ? 'var(--brand-primary)' : undefined,
-                  background: isAgg ? 'linear-gradient(135deg, #ECFDF5 0%, #ffffff 100%)' : '#fff',
+                  padding: '14px 18px',
+                  borderLeft: '4px solid var(--brand-primary)',
+                  background: 'linear-gradient(90deg, var(--brand-primary-soft) 0%, #FFFFFF 55%)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 280px' }}>
-                  <div
-                    style={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: 12,
-                      background: c.color,
-                      color: '#fff',
-                      fontWeight: 900,
-                      fontSize: 13,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {c.short}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flex: '1 1 260px', minWidth: 0 }}>
+                  <div style={{ flexShrink: 0 }}>
+                    <CarrierLogo carrierId={aggCarrier.id} />
                   </div>
-                  <div>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: 15 }}>{c.name}</strong>
-                      <span className={`badge ${connected ? 'badge-success' : 'badge-neutral'}`}>
-                        {connected ? 'Đã kết nối' : c.badge}
+                      <strong style={{ fontSize: 14.5, color: 'var(--text-primary)' }}>{aggCarrier.name}</strong>
+                      <span className={`badge ${aggConnected ? 'badge-success' : 'badge-warning'}`}>
+                        {aggConnected ? 'Đã kích hoạt' : aggCarrier.badge}
                       </span>
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3 }}>
-                      {c.desc}
+                    <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.45 }}>
+                      {aggCarrier.desc}
                     </div>
                   </div>
                 </div>
                 <button
                   type="button"
-                  className={`btn btn-sm ${connected ? 'btn-secondary' : 'btn-primary'}`}
+                  className={`btn btn-sm ${aggConnected ? 'btn-secondary' : 'btn-primary'}`}
+                  style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                   onClick={() => {
                     setTokenForm({ ...carrierTokens });
-                    setDrawerCarrier(c);
+                    setDrawerCarrier(aggCarrier);
                   }}
                 >
-                  <Link2 size={14} /> {connected ? 'Cấu hình lại' : 'Kết nối'}
+                  <Link2 size={14} /> {aggConnected ? 'Cấu hình cổng gộp' : 'Kích hoạt ngay'}
                 </button>
               </div>
-            );
-          })}
-        </div>
-      )}
+            )}
+
+            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+              <div
+                style={{
+                  padding: '14px 18px',
+                  borderBottom: '1px solid var(--border-hairline)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  background: '#FFFFFF',
+                }}
+              >
+                <div>
+                  <strong style={{ fontSize: 15, color: 'var(--text-primary)' }}>
+                    Kết nối trực tiếp với đối tác vận chuyển
+                  </strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                    Kết nối tài khoản riêng để đồng bộ cước, đẩy đơn tự động &amp; đối soát COD chính xác
+                  </div>
+                </div>
+                <span className="badge badge-neutral">
+                  {directCarriers.filter((c) => isCarrierConnected(c.id)).length}/{directCarriers.length} đã kết nối
+                </span>
+              </div>
+
+              <div>
+                {directCarriers.map((c, idx) => {
+                  const connected = isCarrierConnected(c.id);
+                  return (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 12,
+                        padding: '13px 18px',
+                        borderTop: idx > 0 ? '1px solid var(--border-hairline)' : 'none',
+                        background: '#FFFFFF',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: '1 1 260px', minWidth: 0 }}>
+                        <div style={{ width: 132, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                          <CarrierLogo carrierId={c.id} />
+                        </div>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: 14, color: 'var(--text-primary)' }}>{c.name}</strong>
+                            <span
+                              className={`badge ${connected ? 'badge-success' : 'badge-neutral'}`}
+                              style={{ fontSize: 11, padding: '2px 8px' }}
+                            >
+                              {connected ? 'Đã kết nối' : c.badge}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>
+                            {c.desc}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${connected ? 'btn-secondary' : 'btn-primary'}`}
+                        style={{ whiteSpace: 'nowrap', flexShrink: 0, minWidth: 108 }}
+                        onClick={() => {
+                          setTokenForm({ ...carrierTokens });
+                          setDrawerCarrier(c);
+                        }}
+                      >
+                        <Link2 size={14} /> {connected ? 'Cấu hình' : 'Kết nối'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {subTab === 'custom' && (
         <div className="two-col-grid">

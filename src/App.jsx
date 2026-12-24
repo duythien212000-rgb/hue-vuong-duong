@@ -2683,21 +2683,33 @@ export default function App() {
       <aside className="desktop-sidebar">
         <div className="brand-lockup">
           <img src={settings.customLogo || logoImg} alt={settings.shopName} className="brand-logo" />
-          <div>
-            <h1 className="brand-title">{settings.shopName}</h1>
-            <div className="brand-subtitle" style={{ textTransform: 'none', fontStyle: 'italic' }}>
+          <div style={{ minWidth: 0 }}>
+            <h1 className="brand-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {settings.shopName}
+            </h1>
+            <div className="brand-subtitle" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {settings.slogan}
             </div>
           </div>
         </div>
+
+        {visibleNavItems.some((it) => it.id === 'pos') && (
+          <button
+            type="button"
+            className="sidebar-pos-cta"
+            onClick={() => setActiveTab('pos')}
+          >
+            <ShoppingCart size={16} /> Bán hàng tại quầy (POS)
+          </button>
+        )}
 
         <nav className="nav-list">
           {['VẬN HÀNH CỐT LÕI', 'KÊNH & CHĂM SÓC', 'HỆ THỐNG'].map((grp) => {
             const grpItems = visibleNavItems.filter((it) => (it.group || 'HỆ THỐNG') === grp);
             if (grpItems.length === 0) return null;
             return (
-              <div key={grp} style={{ marginBottom: 6 }}>
-                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.06em', padding: '6px 10px 3px' }}>
+              <div key={grp} style={{ marginBottom: 4 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: '#64748B', letterSpacing: '0.08em', padding: '8px 10px 4px', textTransform: 'uppercase' }}>
                   {grp}
                 </div>
                 {grpItems.map((item) => {
@@ -2709,21 +2721,7 @@ export default function App() {
                       className={`nav-item ${isAct ? 'active' : ''}`}
                       onClick={() => setActiveTab(item.id)}
                     >
-                      <span
-                        style={{
-                          width: 26,
-                          height: 26,
-                          borderRadius: 8,
-                          background: isAct ? 'rgba(255,255,255,0.2)' : (item.bg || 'var(--bg-canvas)'),
-                          color: isAct ? '#fff' : (item.color || 'var(--brand-primary)'),
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Icon size={15} />
-                      </span>
+                      <Icon size={16} style={{ color: isAct ? '#38BDF8' : '#94A3B8', flexShrink: 0 }} />
                       <span>{item.label}</span>
                     </button>
                   );
@@ -2733,19 +2731,19 @@ export default function App() {
           })}
         </nav>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
-          <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            <strong>{user.displayName || 'Chủ cửa hàng'}</strong> ({user.email})
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+          <div style={{ fontSize: 12, color: '#CBD5E1', padding: '0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <strong style={{ color: '#FFFFFF' }}>{user.displayName || 'Chủ cửa hàng'}</strong> • {user.email}
           </div>
           {subscription && !isSuperAdmin && user?.uid !== 'demo-local' && (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ justifyContent: 'space-between', background: '#FEF3C7', borderColor: '#F59E0B', color: '#92400E' }}
+              className="btn btn-sm"
+              style={{ justifyContent: 'space-between', background: 'rgba(245, 158, 11, 0.16)', border: '1px solid rgba(245, 158, 11, 0.35)', color: '#FDE68A' }}
               onClick={() => setShowUpgradeModal(true)}
             >
               <span><Crown size={13} style={{ display: 'inline', marginRight: 4 }} />{subscription.planName}</span>
-              <strong>Còn {subscription.daysLeft}đ • Nâng cấp</strong>
+              <strong>Còn {subscription.daysLeft}đ</strong>
             </button>
           )}
           {isSuperAdmin && (
@@ -2757,14 +2755,26 @@ export default function App() {
               <Crown size={14} /> Siêu quản trị SaaS
             </button>
           )}
-          <button className="btn btn-secondary btn-sm" onClick={() => setShowShopQR(true)}>
-            <QrCode size={15} /> Mã QR Vietcombank
+          <button
+            className="btn btn-sm"
+            style={{ background: 'rgba(255, 255, 255, 0.08)', color: '#E2E8F0', border: '1px solid rgba(255, 255, 255, 0.12)' }}
+            onClick={() => setShowShopQR(true)}
+          >
+            <QrCode size={15} /> Mã QR VietQR
           </button>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={handleSwitchAccount}>
+            <button
+              className="btn btn-sm"
+              style={{ flex: 1, background: 'rgba(255, 255, 255, 0.08)', color: '#E2E8F0', border: '1px solid rgba(255, 255, 255, 0.12)' }}
+              onClick={handleSwitchAccount}
+            >
               Đổi TK
             </button>
-            <button className="btn btn-danger-soft btn-sm" style={{ flex: 1 }} onClick={handleSignOut}>
+            <button
+              className="btn btn-sm"
+              style={{ flex: 1, background: 'rgba(239, 68, 68, 0.16)', color: '#FCA5A5', border: '1px solid rgba(239, 68, 68, 0.25)' }}
+              onClick={handleSignOut}
+            >
               <LogOut size={14} /> Thoát
             </button>
           </div>

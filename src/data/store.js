@@ -11,6 +11,48 @@ export const VIETQR_BANKS = [
 
 export const APP_THEMES = [
   {
+    id: 'sapphire-saas',
+    name: 'Sapphire Hiện Đại (Mặc định)',
+    desc: 'Chuẩn SaaS doanh nghiệp: nền sáng sạch, xanh Sapphire & chữ rõ nét',
+    colors: ['#F4F6F8', '#0066FF', '#182537'],
+    vars: {
+      '--bg-canvas': '#F4F6F8',
+      '--bg-subtle': '#F1F5F9',
+      '--bg-hover': '#E2E8F0',
+      '--brand-primary': '#0066FF',
+      '--brand-primary-hover': '#0052CC',
+      '--brand-primary-soft': '#EFF6FF',
+      '--brand-accent': '#0EA5E9',
+      '--brand-accent-soft': '#F0F9FF',
+      '--text-primary': '#0F172A',
+      '--text-secondary': '#475569',
+      '--text-muted': '#64748B',
+      '--border-hairline': '#E2E8F0',
+      '--border-strong': '#CBD5E1',
+    },
+  },
+  {
+    id: 'emerald-pro',
+    name: 'Ngọc Lục Bảo SaaS',
+    desc: 'Nền trắng thoáng mắt, xanh Emerald tươi mới & hiện đại',
+    colors: ['#F4F7F6', '#059669', '#0F766E'],
+    vars: {
+      '--bg-canvas': '#F4F7F6',
+      '--bg-subtle': '#ECFDF5',
+      '--bg-hover': '#D1FAE5',
+      '--brand-primary': '#059669',
+      '--brand-primary-hover': '#047857',
+      '--brand-primary-soft': '#ECFDF5',
+      '--brand-accent': '#0D9488',
+      '--brand-accent-soft': '#F0FDFA',
+      '--text-primary': '#0F172A',
+      '--text-secondary': '#475569',
+      '--text-muted': '#64748B',
+      '--border-hairline': '#E2E8F0',
+      '--border-strong': '#CBD5E1',
+    },
+  },
+  {
     id: 'herbal-gold',
     name: 'Thảo Mộc Hoàng Kim',
     desc: 'Sáng ấm, xanh thảo dược & vàng đồng sang trọng',
@@ -24,83 +66,41 @@ export const APP_THEMES = [
       '--brand-primary-soft': '#E9F3EA',
       '--brand-accent': '#B8863B',
       '--brand-accent-soft': '#FBF4E6',
-      '--text-primary': '#261C15',
-      '--text-secondary': '#5C4B3E',
-      '--text-muted': '#8E7D70',
-      '--border-hairline': '#E6DFD5',
-      '--border-strong': '#D2C6B8',
-    },
-  },
-  {
-    id: 'jade-champagne',
-    name: 'Ngọc Bích Thanh Nhã',
-    desc: 'Nền ngọc sáng mát, xanh lục bảo & vàng champagne',
-    colors: ['#F4F9F7', '#146B56', '#C29B48'],
-    vars: {
-      '--bg-canvas': '#F4F9F7',
-      '--bg-subtle': '#E7F1ED',
-      '--bg-hover': '#D8E8E2',
-      '--brand-primary': '#146B56',
-      '--brand-primary-hover': '#0E5141',
-      '--brand-primary-soft': '#E4F3EE',
-      '--brand-accent': '#C29B48',
-      '--brand-accent-soft': '#FBF5E6',
-      '--text-primary': '#162823',
-      '--text-secondary': '#456159',
-      '--text-muted': '#748E86',
-      '--border-hairline': '#DCE8E3',
-      '--border-strong': '#C2D6CE',
-    },
-  },
-  {
-    id: 'ivory-bronze',
-    name: 'Sứ Trắng Hoàng Gia',
-    desc: 'Kem ngà tinh tế, nâu gỗ trầm & ánh kim quý phái',
-    colors: ['#FBF9F5', '#5C3A21', '#C5963E'],
-    vars: {
-      '--bg-canvas': '#FBF9F5',
-      '--bg-subtle': '#F3EDE4',
-      '--bg-hover': '#E8DDD0',
-      '--brand-primary': '#5C3A21',
-      '--brand-primary-hover': '#452A17',
-      '--brand-primary-soft': '#F4ECE4',
-      '--brand-accent': '#C5963E',
-      '--brand-accent-soft': '#FCF4E4',
-      '--text-primary': '#2B1D12',
-      '--text-secondary': '#634E3E',
-      '--text-muted': '#968272',
-      '--border-hairline': '#EAE1D5',
-      '--border-strong': '#D7C8B5',
+      '--text-primary': '#1E293B',
+      '--text-secondary': '#475569',
+      '--text-muted': '#64748B',
+      '--border-hairline': '#E2E8F0',
+      '--border-strong': '#CBD5E1',
     },
   },
   {
     id: 'crimson-gold',
-    name: 'Hồ Điệp Son Vàng',
-    desc: 'Nền trắng ngà, đỏ son cổ điển & vàng đồng',
-    colors: ['#FDF8F5', '#8B1E24', '#C9933B'],
+    name: 'Đỏ Ruby Sang Trọng',
+    desc: 'Nền trắng sạch, đỏ Ruby nổi bật & tinh tế',
+    colors: ['#F8FAFC', '#DC2626', '#F59E0B'],
     vars: {
-      '--bg-canvas': '#FDF8F5',
-      '--bg-subtle': '#F7EBE8',
-      '--bg-hover': '#F0DCD7',
-      '--brand-primary': '#8B1E24',
-      '--brand-primary-hover': '#6E151A',
-      '--brand-primary-soft': '#FBEAEC',
-      '--brand-accent': '#C9933B',
-      '--brand-accent-soft': '#FDF4E3',
-      '--text-primary': '#2A1517',
-      '--text-secondary': '#6B4C4E',
-      '--text-muted': '#9E8284',
-      '--border-hairline': '#EEDAD7',
-      '--border-strong': '#DFC2BE',
+      '--bg-canvas': '#F8FAFC',
+      '--bg-subtle': '#FEF2F2',
+      '--bg-hover': '#FEE2E2',
+      '--brand-primary': '#DC2626',
+      '--brand-primary-hover': '#B91C1C',
+      '--brand-primary-soft': '#FEF2F2',
+      '--brand-accent': '#D97706',
+      '--brand-accent-soft': '#FFFBEB',
+      '--text-primary': '#0F172A',
+      '--text-secondary': '#475569',
+      '--text-muted': '#64748B',
+      '--border-hairline': '#E2E8F0',
+      '--border-strong': '#CBD5E1',
     },
   },
 ];
 
 export function getSavedThemeId() {
   try {
-    return localStorage.getItem('hvd_theme') || 'herbal-gold';
+    return localStorage.getItem('hvd_theme_v2') || 'sapphire-saas';
   } catch {
-    return 'herbal-gold';
+    return 'sapphire-saas';
   }
 }
 
@@ -110,10 +110,10 @@ export function applyTheme(themeId) {
     const root = document.documentElement;
     Object.entries(theme.vars).forEach(([k, v]) => root.style.setProperty(k, v));
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', theme.vars['--brand-primary']);
+    if (metaTheme) metaTheme.setAttribute('content', '#182537');
   }
   try {
-    localStorage.setItem('hvd_theme', theme.id);
+    localStorage.setItem('hvd_theme_v2', theme.id);
   } catch {}
   return theme.id;
 }

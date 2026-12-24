@@ -341,7 +341,7 @@ export default function OverviewTab({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Dòng tiền 7 ngày gần nhất</h3>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Vàng: Tiền chuyển khoản • Đỏ: Chi vật tư</span>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Xanh: Doanh thu vào • Đỏ: Chi nhập &amp; vận hành</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ display: 'inline-flex', background: 'var(--bg-subtle)', padding: 3, borderRadius: 'var(--radius-full)' }}>
@@ -507,12 +507,12 @@ export default function OverviewTab({
                     >
                       <defs>
                         <linearGradient id="waveIncGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#C9933B" stopOpacity="0.32" />
-                          <stop offset="100%" stopColor="#C9933B" stopOpacity="0.02" />
+                          <stop offset="0%" stopColor="#0066FF" stopOpacity="0.22" />
+                          <stop offset="100%" stopColor="#0066FF" stopOpacity="0.01" />
                         </linearGradient>
                         <linearGradient id="waveExpGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#8B1E24" stopOpacity="0.22" />
-                          <stop offset="100%" stopColor="#8B1E24" stopOpacity="0.01" />
+                          <stop offset="0%" stopColor="#EF4444" stopOpacity="0.16" />
+                          <stop offset="100%" stopColor="#EF4444" stopOpacity="0.01" />
                         </linearGradient>
                       </defs>
 
@@ -523,7 +523,7 @@ export default function OverviewTab({
                           x2={W - padX}
                           y1={padTop + plotH * ratio}
                           y2={padTop + plotH * ratio}
-                          stroke="#EEDAD7"
+                          stroke="#E2E8F0"
                           strokeDasharray="4 4"
                           strokeWidth="1"
                         />
@@ -535,15 +535,15 @@ export default function OverviewTab({
                       <path
                         d={incLine}
                         fill="none"
-                        stroke="#C9933B"
-                        strokeWidth="3"
+                        stroke="#0066FF"
+                        strokeWidth="2.8"
                         strokeLinecap="round"
                       />
                       <path
                         d={expLine}
                         fill="none"
-                        stroke="#8B1E24"
-                        strokeWidth="2.5"
+                        stroke="#EF4444"
+                        strokeWidth="2.2"
                         strokeLinecap="round"
                         strokeDasharray="5 4"
                       />
@@ -570,7 +570,7 @@ export default function OverviewTab({
                                 x2={incPts[i].x}
                                 y1={padTop}
                                 y2={baseY}
-                                stroke="#C9933B"
+                                stroke="#0066FF"
                                 strokeWidth="1.2"
                                 strokeDasharray="3 3"
                               />
@@ -579,7 +579,7 @@ export default function OverviewTab({
                               cx={incPts[i].x}
                               cy={incPts[i].y}
                               r={isSel ? 5.5 : 3.5}
-                              fill="#C9933B"
+                              fill="#0066FF"
                               stroke="#FFFFFF"
                               strokeWidth="2"
                             />
@@ -587,7 +587,7 @@ export default function OverviewTab({
                               cx={expPts[i].x}
                               cy={expPts[i].y}
                               r={isSel ? 5 : 3}
-                              fill="#8B1E24"
+                              fill="#EF4444"
                               stroke="#FFFFFF"
                               strokeWidth="1.8"
                             />
@@ -597,7 +597,7 @@ export default function OverviewTab({
                               textAnchor="middle"
                               fontSize="12"
                               fontWeight={isSel ? '700' : '500'}
-                              fill={isSel ? '#8B1E24' : '#6B4C4E'}
+                              fill={isSel ? '#0066FF' : '#64748B'}
                             >
                               {d.label}
                             </text>
