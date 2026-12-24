@@ -1,12 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Camera,
+  Clock,
   Edit3,
   Minus,
   Package,
   Plus,
+  RotateCcw,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import {
@@ -22,6 +26,8 @@ import {
 } from '../data/store';
 
 export default function SuppliesTab({
+  settings = {},
+  branches = [],
   expenses,
   supplies,
   onOpenQuickExpense,
@@ -30,6 +36,7 @@ export default function SuppliesTab({
   onUpdateSupplyStock,
   onSaveSupplyItem,
   onDeleteSupplyItem,
+  onCreateSupplyVoucher,
   onRequestConfirm,
   hideCost = false,
   onAddAuditLog,
@@ -38,6 +45,15 @@ export default function SuppliesTab({
   const [catFilter, setCatFilter] = useState('Tất cả');
   const [stockFilter, setStockFilter] = useState('all');
   const [auditCounts, setAuditCounts] = useState({});
+  const [voucherModal, setVoucherModal] = useState(null); // 'import' | 'return_supplier' | 'branch_transfer'
+  const [voucherForm, setVoucherForm] = useState({
+    supplyId: '',
+    qty: '100',
+    amount: '',
+    partnerName: '',
+    branchName: '',
+    note: '',
+  });
   const [editingSupply, setEditingSupply] = useState(null);
   const [supForm, setSupForm] = useState({
     name: '',
@@ -146,16 +162,61 @@ export default function SuppliesTab({
     setEditingSupply(null);
   };
 
+  const openVoucherModal = (actionType) => {
+    const firstSup = supplies[0];
+    setVoucherForm({
+      supplyId: firstSup?.id || '',
+      qty: firstSup && ((firstSup.unit || '').toLowerCase() === 'g' || (firstSup.unit || '').toLowerCase() === 'gram') ? '500' : '10',
+      amount: '',
+      partnerName: '',
+      branchName: branches[1]?.name || branches[0]?.name || 'Chi nhánh 2',
+      note: '',
+    });
+    setVoucherModal(actionType);
+  };
+
+  const handleSubmitVoucher = async (e) => {
+    e.preventDefault();
+    const sup = supplies.find((s) => s.id === voucherForm.supplyId);
+    const qty = Number(voucherForm.qty) || 0;
+    if (!sup || qty <= 0) return;
+    const currentStock = Number(sup.stock) || 0;
+    const nextStock =
+      voucherModal === 'import'
+        ? currentStock + qty
+        : Math.max(0, currentStock - qty);
+    if (onCreateSupplyVoucher) {
+      await onCreateSupplyVoucher({
+        actionType: voucherModal,
+        supplyId: sup.id,
+        supplyName: sup.name,
+        unit: sup.unit || 'sp',
+        qty,
+        amount: parseMoney(voucherForm.amount),
+        partnerName: voucherForm.partnerName.trim(),
+        branchName: voucherForm.branchName.trim(),
+        note: voucherForm.note.trim(),
+        newStock: nextStock,
+      });
+    } else {
+      await onUpdateSupplyStock(sup.id, nextStock);
+    }
+    setVoucherModal(null);
+  };
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h2 className="page-title">Kho hàng &amp; Giá nhập</h2>
           <p className="page-subtitle">
-            Quản lý giá nhập hàng hóa, tồn kho theo đơn vị/trọng lượng &amp; chi phí nhập hàng
+            Quản lý giá nhập hàng hóa, Nhập/Trả Nhà cung cấp, Chuyển kho chi nhánh &amp; FEFO cận hạn
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openVoucherModal('import')}>
+            <Truck size={15} /> Nhập / Trả NCC &amp; Chuyển kho
+          </button>
           <button className="btn btn-secondary btn-sm" onClick={openAddSupply}>
             <Package size={15} /> Thêm mặt hàng
           </button>
@@ -179,6 +240,12 @@ export default function SuppliesTab({
           Kho hàng hóa ({supplies.length})
         </button>
         <button
+          className={`chip ${subTab === 'vouchers' ? 'active' : ''}`}
+          onClick={() => setSubTab('vouchers')}
+        >
+          Nhà cung cấp &amp; Chuyển kho
+        </button>
+        <button
           className={`chip ${subTab === 'audit' ? 'active' : ''}`}
           onClick={() => setSubTab('audit')}
         >
@@ -186,7 +253,75 @@ export default function SuppliesTab({
         </button>
       </div>
 
-      {subTab === 'audit' ? (
+      {subTab === 'vouchers' ? (
+        <div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12, marginBottom: 16 }}>
+            <div className="card" style={{ borderColor: '#BBF7D0', background: '#F0FDF4' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: '#166534' }}>
+                <Truck size={18} /> Nhập hàng từ Nhà cung cấp
+              </div>
+              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 12px' }}>
+                Cộng tăng tồn kho theo lô/HSD &amp; tự động ghi nhận sổ chi phí nhập hàng.
+              </p>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => openVoucherModal('import')}>
+                + Tạo phiếu Nhập NCC
+              </button>
+            </div>
+            <div className="card" style={{ borderColor: '#FDE68A', background: '#FFFBEB' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: '#92400E' }}>
+                <RotateCcw size={18} /> Trả hàng nhập về NCC
+              </div>
+              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 12px' }}>
+                Xuất trả hàng lỗi/cận date về Nhà cung cấp &amp; hạch toán tiền NCC hoàn lại.
+              </p>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => openVoucherModal('return_supplier')}>
+                + Lập phiếu Trả NCC
+              </button>
+            </div>
+            <div className="card" style={{ borderColor: '#BAE6FD', background: '#F0F9FF' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: '#075985' }}>
+                <ArrowLeftRight size={18} /> Chuyển kho giữa Chi nhánh
+              </div>
+              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 12px' }}>
+                Điều chuyển hàng tồn từ kho hiện tại sang các chi nhánh / cơ sở khác.
+              </p>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => openVoucherModal('branch_transfer')}>
+                + Tạo phiếu Chuyển kho
+              </button>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 style={{ margin: '0 0 10px', fontSize: 15.5, fontWeight: 700 }}>
+              Chứng từ Nhập hàng NCC gần đây
+            </h3>
+            {expenses.filter((e) => (e.title || '').includes('NCC') || (e.category || '').includes('Nhập')).length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+                Chưa có chứng từ nhập/trả NCC nào. Bấm một trong 3 nút trên để tạo phiếu ngay!
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {expenses
+                  .filter((e) => (e.title || '').includes('NCC') || (e.category || '').includes('Nhập'))
+                  .slice(0, 12)
+                  .map((item) => (
+                    <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border-hairline)', gap: 10 }}>
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>{item.title}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {item.category} • {formatDateTime(item.createdAt)}
+                        </div>
+                      </div>
+                      <strong className="tabular-nums" style={{ color: 'var(--danger)' }}>
+                        {formatVND(item.amount)}
+                      </strong>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : subTab === 'audit' ? (
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
             <div>
@@ -395,6 +530,11 @@ export default function SuppliesTab({
                 <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, color: 'var(--brand-primary)', marginTop: 2 }}>
                   {formatVND(totalInventoryImportValue)}
                 </div>
+                {settings?.fefoEnabled !== false && (
+                  <div style={{ fontSize: 11.5, color: '#0369A1', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
+                    <Clock size={12} /> FEFO đang bật: Sắp xếp ưu tiên xuất lô cận hạn sử dụng trước
+                  </div>
+                )}
               </div>
             ) : (
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-muted)' }}>
@@ -421,7 +561,16 @@ export default function SuppliesTab({
           </div>
 
           <div className="services-grid">
-            {supplies
+            {[...supplies]
+              .sort((a, b) => {
+                if (settings?.fefoEnabled === false) return 0;
+                const da = getDaysUntilExpiry(a.expiryDate);
+                const db = getDaysUntilExpiry(b.expiryDate);
+                if (da !== null && db !== null) return da - db;
+                if (da !== null) return -1;
+                if (db !== null) return 1;
+                return 0;
+              })
               .filter((sup) => {
                 if (stockFilter === 'low') return sup.stock <= sup.minStock;
                 if (stockFilter === 'expiring') {
@@ -738,6 +887,120 @@ export default function SuppliesTab({
               </button>
             </div>
             <img src={previewImage.url} alt={previewImage.title} style={{ maxWidth: '100%', maxHeight: '65dvh', borderRadius: 12 }} />
+          </div>
+        </div>
+      )}
+
+      {/* NCC Import / Return & Branch Transfer Modal */}
+      {voucherModal && (
+        <div className="modal-backdrop" onClick={() => setVoucherModal(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17.5, fontWeight: 700 }}>
+                {voucherModal === 'import'
+                  ? 'Phiếu Nhập hàng Nhà cung cấp'
+                  : voucherModal === 'return_supplier'
+                    ? 'Phiếu Trả hàng nhập về NCC'
+                    : 'Phiếu Chuyển kho Chi nhánh'}
+              </h3>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setVoucherModal(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitVoucher}>
+              <div className="form-group">
+                <label className="form-label">Chọn loại phiếu</label>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {[
+                    { id: 'import', label: 'Nhập hàng NCC' },
+                    { id: 'return_supplier', label: 'Trả hàng NCC' },
+                    { id: 'branch_transfer', label: 'Chuyển kho' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`chip ${voucherModal === opt.id ? 'active' : ''}`}
+                      onClick={() => setVoucherModal(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Mặt hàng trong kho *</label>
+                <select
+                  className="form-select"
+                  value={voucherForm.supplyId}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, supplyId: e.target.value })}
+                >
+                  {supplies.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} (Tồn: {formatDots(s.stock)} {s.unit})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Số lượng *</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    className="form-input tabular-nums"
+                    value={voucherForm.qty}
+                    onChange={(e) => setVoucherForm({ ...voucherForm, qty: e.target.value })}
+                  />
+                </div>
+                {voucherModal !== 'branch_transfer' ? (
+                  <div className="form-group">
+                    <label className="form-label">
+                      {voucherModal === 'import' ? 'Tiền nhập hàng (VNĐ)' : 'Tiền NCC hoàn lại (VNĐ)'}
+                    </label>
+                    <input
+                      className="form-input tabular-nums"
+                      placeholder="1.500.000"
+                      value={voucherForm.amount}
+                      onChange={(e) => setVoucherForm({ ...voucherForm, amount: formatMoneyInputValue(e.target.value) })}
+                    />
+                  </div>
+                ) : (
+                  <div className="form-group">
+                    <label className="form-label">Chi nhánh nhận</label>
+                    <input
+                      className="form-input"
+                      placeholder="VD: Chi nhánh Q.1"
+                      value={voucherForm.branchName}
+                      onChange={(e) => setVoucherForm({ ...voucherForm, branchName: e.target.value })}
+                    />
+                  </div>
+                )}
+              </div>
+              {voucherModal !== 'branch_transfer' && (
+                <div className="form-group">
+                  <label className="form-label">Nhà cung cấp (NCC)</label>
+                  <input
+                    className="form-input"
+                    placeholder="VD: Công ty Dược Liệu Minh Tâm"
+                    value={voucherForm.partnerName}
+                    onChange={(e) => setVoucherForm({ ...voucherForm, partnerName: e.target.value })}
+                  />
+                </div>
+              )}
+              <div className="form-group">
+                <label className="form-label">Ghi chú / Số hóa đơn</label>
+                <input
+                  className="form-input"
+                  placeholder="Số lô, lý do trả/chuyển..."
+                  value={voucherForm.note}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, note: e.target.value })}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Xác nhận cập nhật kho
+              </button>
+            </form>
           </div>
         </div>
       )}

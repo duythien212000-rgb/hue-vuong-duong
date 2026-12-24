@@ -7,13 +7,16 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  FileText,
   Minus,
   Phone,
   Plus,
   Printer,
   QrCode,
   Receipt,
+  Save,
   Scale,
+  Tag,
   Trash2,
   User,
   X,
@@ -37,6 +40,7 @@ export default function PosTab({
   supplies = [],
   customers = [],
   staff = [],
+  promos = [],
   activeStaff = null,
   onSaveService,
   onDeleteService,
@@ -55,6 +59,16 @@ export default function PosTab({
   const [sellerId, setSellerId] = useState(() => activeStaff?.id || 'owner');
   const [barcodeQuery, setBarcodeQuery] = useState('');
   const [discountInput, setDiscountInput] = useState('');
+  const [priceTier, setPriceTier] = useState('retail'); // 'retail' | 'wholesale'
+  const [vatRate, setVatRate] = useState(() => Number(settings?.defaultTaxPct) || 0);
+  const [draftOrders, setDraftOrders] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('hvd_pos_drafts') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [showDraftsModal, setShowDraftsModal] = useState(false);
   const [showQRModal, setShowQRModal] = useState(false);
   const [showDirectModal, setShowDirectModal] = useState(false);
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
@@ -66,10 +80,14 @@ export default function PosTab({
   const [editingService, setEditingService] = useState(null);
   const [srvForm, setSrvForm] = useState({
     name: '',
+    sku: '',
+    barcode: '',
     duration: '1 phần',
     price: '',
+    wholesalePrice: '',
     importPrice: '',
     dryWeight: '',
+    variantsText: '',
     category: SERVICE_CATEGORIES[0],
     ingredients: [],
   });
@@ -85,6 +103,7 @@ export default function PosTab({
   const [rxItems, setRxItems] = useState([]);
 
   const addToCart = (srv) => {
+    const unitPrice = priceTier === 'wholesale' && Number(srv.wholesalePrice) > 0 ? Number(srv.wholesalePrice) : Number(srv.price) || 0;
     setCart((prev) => {
       const existing = prev.find((item) => item.id === srv.id);
       if (existing) {
@@ -92,8 +111,50 @@ export default function PosTab({
           item.id === srv.id ? { ...item, qty: item.qty + 1 } : item
         );
       }
-      return [...prev, { ...srv, qty: 1 }];
+      return [...prev, { ...srv, retailPrice: Number(srv.price) || 0, price: unitPrice, qty: 1 }];
     });
+  };
+
+  const handleChangePriceTier = (nextTier) => {
+    setPriceTier(nextTier);
+    setCart((prev) =>
+      prev.map((item) => {
+        const retail = Number(item.retailPrice ?? item.price) || 0;
+        const wholesale = Number(item.wholesalePrice) || retail;
+        return { ...item, price: nextTier === 'wholesale' && wholesale > 0 ? wholesale : retail };
+      })
+    );
+  };
+
+  const saveCurrentAsDraft = () => {
+    if (cart.length === 0) return;
+    const draft = {
+      id: `draft_${Date.now()}`,
+      customerName: customerName.trim() || 'Khách nháp',
+      customerPhone: customerPhone.trim(),
+      cart,
+      discountInput,
+      total: finalTotal,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [draft, ...draftOrders].slice(0, 20);
+    setDraftOrders(next);
+    try { localStorage.setItem('hvd_pos_drafts', JSON.stringify(next)); } catch { /* ignore */ }
+    setCart([]);
+    setCustomerName('');
+    setCustomerPhone('');
+    setDiscountInput('');
+  };
+
+  const loadDraftIntoCart = (draft) => {
+    setCart(draft.cart || []);
+    setCustomerName(draft.customerName === 'Khách nháp' ? '' : (draft.customerName || ''));
+    setCustomerPhone(draft.customerPhone || '');
+    setDiscountInput(draft.discountInput || '');
+    const next = draftOrders.filter((d) => d.id !== draft.id);
+    setDraftOrders(next);
+    try { localStorage.setItem('hvd_pos_drafts', JSON.stringify(next)); } catch { /* ignore */ }
+    setShowDraftsModal(false);
   };
 
   const updateQty = (id, delta) => {
@@ -110,16 +171,19 @@ export default function PosTab({
   );
 
   const discountNum = parseMoney(discountInput);
-  const finalTotal = Math.max(0, subtotal - discountNum);
+  const afterDiscount = Math.max(0, subtotal - discountNum);
+  const vatAmount = Math.round(afterDiscount * (Math.max(0, Number(vatRate) || 0) / 100));
+  const finalTotal = Math.max(0, afterDiscount + vatAmount);
 
   const serviceSummary = cart
     .map((c) => (c.qty > 1 ? `${c.qty}x ${c.name}` : c.name))
     .join(', ');
 
   const transferNote = useMemo(() => {
+    const cleanShop = String(settings?.shopName || 'THANH TOAN').toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 18).trim() || 'THANH TOAN';
     const cleanCustomer = customerName.trim().toUpperCase().replace(/[^A-Z0-9 ]/g, '');
-    return cleanCustomer ? `HUE VUONG DUONG ${cleanCustomer}` : 'HUE VUONG DUONG THUOC';
-  }, [customerName]);
+    return cleanCustomer ? `${cleanShop} ${cleanCustomer}` : cleanShop;
+  }, [customerName, settings?.shopName]);
 
   // Prescription calculations
   const addSupplyToRx = (supplyId) => {
@@ -427,10 +491,14 @@ export default function PosTab({
     setEditingService('new');
     setSrvForm({
       name: '',
+      sku: '',
+      barcode: '',
       duration: '1 phần',
       price: '',
+      wholesalePrice: '',
       importPrice: '',
       dryWeight: '',
+      variantsText: '',
       category: SERVICE_CATEGORIES[0],
       ingredients: [],
     });
@@ -441,10 +509,14 @@ export default function PosTab({
     setEditingService(srv.id);
     setSrvForm({
       name: srv.name,
+      sku: srv.sku || '',
+      barcode: srv.barcode || '',
       duration: srv.duration || '1 phần',
       price: formatDots(srv.price),
+      wholesalePrice: srv.wholesalePrice ? formatDots(srv.wholesalePrice) : '',
       importPrice: srv.importPrice ? formatDots(srv.importPrice) : '',
       dryWeight: srv.dryWeight ? String(srv.dryWeight) : '',
+      variantsText: Array.isArray(srv.variants) ? srv.variants.join(', ') : '',
       category: srv.category || SERVICE_CATEGORIES[0],
       ingredients: Array.isArray(srv.ingredients) ? srv.ingredients.map((i) => ({ ...i })) : [],
     });
@@ -543,14 +615,22 @@ export default function PosTab({
         importPricePerKg: Number(i.importPricePerKg) || 0,
         sellPricePerKg: Number(i.sellPricePerKg) || 0,
       }));
+    const cleanVariants = String(srvForm.variantsText || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
     await onSaveService(
       editingService === 'new' ? null : editingService,
       {
         name: srvForm.name.trim(),
+        sku: srvForm.sku.trim(),
+        barcode: srvForm.barcode.trim(),
         duration: srvForm.duration.trim() || '1 phần',
         price,
+        wholesalePrice: parseMoney(srvForm.wholesalePrice),
         importPrice: parseMoney(srvForm.importPrice),
         dryWeight: Number(srvForm.dryWeight) || 0,
+        variants: cleanVariants,
         category: srvForm.category,
         ...(cleanIngredients.length > 0 ? { ingredients: cleanIngredients } : {}),
       }
@@ -1010,6 +1090,34 @@ export default function PosTab({
                 + Đơn chờ
               </button>
             )}
+            <button
+              type="button"
+              className="chip"
+              style={{ padding: '4px 10px', fontSize: 12 }}
+              onClick={() => setShowDraftsModal(true)}
+            >
+              <FileText size={12} style={{ display: 'inline', marginRight: 3 }} /> Nháp ({draftOrders.length})
+            </button>
+          </div>
+
+          {/* Sapo Price Tier & VAT Quick Switcher */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+            <div>
+              <label className="form-label" style={{ fontSize: 11.5 }}>Bảng giá áp dụng</label>
+              <select className="form-select" style={{ padding: '6px 8px', fontSize: 12.5 }} value={priceTier} onChange={(e) => handleChangePriceTier(e.target.value)}>
+                <option value="retail">Giá bán lẻ (Mặc định)</option>
+                <option value="wholesale">Giá sỉ / Đại lý</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label" style={{ fontSize: 11.5 }}>Thuế VAT (%)</label>
+              <select className="form-select" style={{ padding: '6px 8px', fontSize: 12.5 }} value={vatRate} onChange={(e) => setVatRate(Number(e.target.value) || 0)}>
+                <option value={0}>0% (Không VAT)</option>
+                <option value={5}>5% VAT</option>
+                <option value={8}>8% VAT</option>
+                <option value={10}>10% VAT</option>
+              </select>
+            </div>
           </div>
 
           {staff.length > 0 && (
@@ -1110,16 +1218,44 @@ export default function PosTab({
           </form>
 
           <div className="form-group">
-            <label className="form-label">Giảm giá / Ưu đãi (VNĐ)</label>
-            <input
-              type="text"
-              inputMode="numeric"
-              className="form-input tabular-nums"
-              placeholder="0"
-              value={discountInput}
-              onChange={(e) => setDiscountInput(formatMoneyInputValue(e.target.value))}
-            />
+            <label className="form-label">Giảm giá / Khuyến mãi (VNĐ)</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input
+                type="text"
+                inputMode="numeric"
+                className="form-input tabular-nums"
+                style={{ flex: 1 }}
+                placeholder="0"
+                value={discountInput}
+                onChange={(e) => setDiscountInput(formatMoneyInputValue(e.target.value))}
+              />
+              {promos.length > 0 && (
+                <select
+                  className="form-select"
+                  style={{ width: 'auto', maxWidth: 145, fontSize: 12 }}
+                  value=""
+                  onChange={(e) => {
+                    const p = promos.find((x) => x.id === e.target.value);
+                    if (!p) return;
+                    const amt = p.type === 'percent' ? Math.round((subtotal * (Number(p.value) || 0)) / 100) : (Number(p.value) || 0);
+                    setDiscountInput(formatDots(amt));
+                  }}
+                >
+                  <option value="">🏷️ Mã KM...</option>
+                  {promos.map((p) => (
+                    <option key={p.id} value={p.id}>{p.code} ({p.type === 'percent' ? `-${p.value}%` : `-${formatVND(p.value)}`})</option>
+                  ))}
+                </select>
+              )}
+            </div>
           </div>
+
+          {vatAmount > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 4 }}>
+              <span>Thuế VAT ({vatRate}%):</span>
+              <span className="tabular-nums">+{formatVND(vatAmount)}</span>
+            </div>
+          )}
 
           <div
             style={{
@@ -1154,18 +1290,58 @@ export default function PosTab({
             >
               <QrCode size={17} /> Hiện mã QR {bankInfo ? bankInfo.id : ''}
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ width: '100%' }}
-              disabled={cart.length === 0 || finalTotal <= 0}
-              onClick={() => setShowReceiptPreview(true)}
-            >
-              <Printer size={16} /> Xem trước &amp; In hóa đơn (K80)
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={cart.length === 0}
+                onClick={saveCurrentAsDraft}
+              >
+                <Save size={15} /> Lưu đơn nháp
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={cart.length === 0 || finalTotal <= 0}
+                onClick={() => setShowReceiptPreview(true)}
+              >
+                <Printer size={15} /> In hóa đơn K80
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Draft Orders Modal */}
+      {showDraftsModal && (
+        <div className="modal-backdrop" onClick={() => setShowDraftsModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>Danh sách Đơn hàng nháp ({draftOrders.length})</h3>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowDraftsModal(false)}><X size={18} /></button>
+            </div>
+            {draftOrders.length === 0 ? (
+              <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>Chưa có đơn hàng nháp nào.</div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
+                {draftOrders.map((d) => (
+                  <div key={d.id} style={{ padding: 10, borderRadius: 10, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div>
+                      <strong>{d.customerName}</strong> {d.customerPhone && `(${d.customerPhone})`}
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                        {(d.cart || []).length} món • Tổng {formatVND(d.total || 0)}
+                      </div>
+                    </div>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => loadDraftIntoCart(d)}>
+                      Mở đơn
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Direct Transfer Confirm Modal */}
       {showDirectModal && (
@@ -1296,6 +1472,17 @@ export default function PosTab({
                 />
               </div>
 
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Mã SKU</label>
+                  <input className="form-input" placeholder="VD: SP-001" value={srvForm.sku} onChange={(e) => setSrvForm({ ...srvForm, sku: e.target.value })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Mã vạch / Barcode</label>
+                  <input className="form-input tabular-nums" placeholder="893..." value={srvForm.barcode} onChange={(e) => setSrvForm({ ...srvForm, barcode: e.target.value })} />
+                </div>
+              </div>
+
               {/* Herb & Dosage Detail Editor */}
               <div style={{ background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', borderRadius: 'var(--radius-md)', padding: 12, marginBottom: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 6, flexWrap: 'wrap' }}>
@@ -1384,9 +1571,9 @@ export default function PosTab({
                   </button>
                 </div>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                 <div className="form-group">
-                  <label className="form-label">Giá bán (VNĐ) *</label>
+                  <label className="form-label">Giá bán lẻ (VNĐ) *</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1398,7 +1585,18 @@ export default function PosTab({
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Giá nhập / Vốn (VNĐ)</label>
+                  <label className="form-label">Giá sỉ / Đại lý</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="form-input tabular-nums"
+                    placeholder="85.000"
+                    value={srvForm.wholesalePrice}
+                    onChange={(e) => setSrvForm({ ...srvForm, wholesalePrice: formatMoneyInputValue(e.target.value) })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Giá nhập / Vốn</label>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -1408,6 +1606,15 @@ export default function PosTab({
                     onChange={(e) => setSrvForm({ ...srvForm, importPrice: formatMoneyInputValue(e.target.value) })}
                   />
                 </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Thuộc tính / Biến thể (Màu, Size... cách nhau dấu phẩy)</label>
+                <input
+                  className="form-input"
+                  placeholder="VD: Đen - M, Đen - L, Trắng - S"
+                  value={srvForm.variantsText}
+                  onChange={(e) => setSrvForm({ ...srvForm, variantsText: e.target.value })}
+                />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div className="form-group">

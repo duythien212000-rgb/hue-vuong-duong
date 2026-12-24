@@ -69,6 +69,10 @@ export default function SettingsTab({
     orderSuffix: settings.orderSuffix || '',
     receiptFooter: settings.receiptFooter || 'Cảm ơn quý khách & hẹn gặp lại!',
     printLogoOnReceipt: settings.printLogoOnReceipt !== false,
+    defaultTaxPct: settings.defaultTaxPct ?? 0,
+    priceIncludesTax: Boolean(settings.priceIncludesTax),
+    fefoEnabled: settings.fefoEnabled !== false,
+    allowNegativeStock: Boolean(settings.allowNegativeStock),
   });
   const [savingGeneral, setSavingGeneral] = useState(false);
 
@@ -88,6 +92,10 @@ export default function SettingsTab({
       orderSuffix: settings.orderSuffix ?? prev.orderSuffix ?? '',
       receiptFooter: settings.receiptFooter || prev.receiptFooter || 'Cảm ơn quý khách & hẹn gặp lại!',
       printLogoOnReceipt: settings.printLogoOnReceipt !== false,
+      defaultTaxPct: settings.defaultTaxPct ?? prev.defaultTaxPct ?? 0,
+      priceIncludesTax: settings.priceIncludesTax ?? prev.priceIncludesTax ?? false,
+      fefoEnabled: settings.fefoEnabled ?? prev.fefoEnabled ?? true,
+      allowNegativeStock: settings.allowNegativeStock ?? prev.allowNegativeStock ?? false,
     }));
   }, [settings]);
 
@@ -129,6 +137,10 @@ export default function SettingsTab({
         orderSuffix: form.orderSuffix,
         receiptFooter: form.receiptFooter,
         printLogoOnReceipt: form.printLogoOnReceipt,
+        defaultTaxPct: Number(form.defaultTaxPct) || 0,
+        priceIncludesTax: Boolean(form.priceIncludesTax),
+        fefoEnabled: Boolean(form.fefoEnabled),
+        allowNegativeStock: Boolean(form.allowNegativeStock),
       });
     } finally {
       setSavingGeneral(false);
@@ -256,6 +268,50 @@ export default function SettingsTab({
                 <div style={{ padding: '8px 12px', background: 'var(--brand-primary-soft)', borderRadius: 8, fontSize: 13, color: 'var(--brand-primary)', marginBottom: 12 }}>
                   Xem trước mã đơn hàng: <strong>{formatOrderCode(form, 1001)}</strong>, <strong>{formatOrderCode(form, 1002)}</strong>...
                 </div>
+
+                {/* Thuế VAT mặc định & Chính sách kho FEFO (vượt Sapo) */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginTop: 8, marginBottom: 12, paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Thuế VAT mặc định trên đơn POS (%)</label>
+                    <select
+                      className="form-select"
+                      value={Number(form.defaultTaxPct) || 0}
+                      onChange={(e) => setForm({ ...form, defaultTaxPct: Number(e.target.value) })}
+                    >
+                      <option value={0}>0% (Không tính thêm VAT)</option>
+                      <option value={5}>5% (Nông sản / Y tế ưu đãi)</option>
+                      <option value={8}>8% (Thuế GTGT giảm 8%)</option>
+                      <option value={10}>10% (Thuế GTGT chuẩn)</option>
+                    </select>
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 6 }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(form.priceIncludesTax)}
+                        onChange={(e) => setForm({ ...form, priceIncludesTax: e.target.checked })}
+                      />
+                      Giá bán niêm yết đã bao gồm VAT
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={form.fefoEnabled !== false}
+                        onChange={(e) => setForm({ ...form, fefoEnabled: e.target.checked })}
+                      />
+                      Ưu tiên xuất lô cận hạn trước (FEFO)
+                    </label>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(form.allowNegativeStock)}
+                        onChange={(e) => setForm({ ...form, allowNegativeStock: e.target.checked })}
+                      />
+                      Cho phép bán vượt tồn kho (Xuất âm tạm)
+                    </label>
+                  </div>
+                </div>
+
                 <button type="submit" className="btn btn-primary" disabled={savingGeneral}>
                   <Save size={15} /> {savingGeneral ? 'Đang lưu...' : 'Lưu Cấu hình chung'}
                 </button>

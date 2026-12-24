@@ -1153,7 +1153,8 @@ export default function App() {
       if (!isFirebaseConfigured) {
         if (u.uid !== 'demo-local') {
           const r = await localApi('/api/local/transfers', 'POST', payload);
-          setTransfers((prev) => [{ id: r.id, ...payload }, ...prev]);
+          const saved = r.item || { id: r.id || `ref_${Date.now()}`, ...payload };
+          setTransfers((prev) => [saved, ...prev]);
         } else {
           setTransfers((prev) => [{ id: `ref_${Date.now()}`, ...payload }, ...prev]);
         }
@@ -1164,6 +1165,165 @@ export default function App() {
       showToast(`Đã ghi nhận Trả hàng / Hoàn tiền ${formatVND(Math.abs(refundAmount))}`);
     } catch (err) {
       showToast(err?.message || 'Không ghi nhận được hoàn tiền');
+    }
+  };
+
+  const handleCreateCashVoucher = async ({ type, fundType, targetParty, reason, amount, note }) => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    const amt = Math.round(Number(amount) || 0);
+    if (amt <= 0) return;
+    const nowIso = new Date().toISOString();
+
+    const postTransfer = async (payload) => {
+      if (!isFirebaseConfigured) {
+        if (u.uid === 'demo-local') {
+          setTransfers((prev) => [{ id: `demo-tr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, ...payload }, ...prev]);
+        } else {
+          const res = await localApi('/api/local/transfers', 'POST', payload);
+          setTransfers((prev) => [res.item || { id: res.id, ...payload }, ...prev]);
+        }
+      } else {
+        await addDoc(collection(db, 'transfers'), { ...payload, ownerId: u.uid });
+      }
+    };
+
+    const postExpense = async (payload) => {
+      if (!isFirebaseConfigured) {
+        if (u.uid === 'demo-local') {
+          setExpenses((prev) => [{ id: `demo-ex-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, ...payload }, ...prev]);
+        } else {
+          const res = await localApi('/api/local/expenses', 'POST', payload);
+          setExpenses((prev) => [res.item || { id: res.id, ...payload }, ...prev]);
+        }
+      } else {
+        await addDoc(collection(db, 'expenses'), { ...payload, ownerId: u.uid });
+      }
+    };
+
+    try {
+      if (type === 'in') {
+        const isCash = String(fundType || '').toLowerCase().includes('tiền mặt');
+        await postTransfer({
+          ownerId: u.uid,
+          amount: amt,
+          customerName: targetParty || 'Phiếu thu Sổ quỹ',
+          senderBank: isCash ? 'Quỹ Tiền mặt' : 'Tài khoản Ngân hàng',
+          paymentMethod: isCash ? 'Tiền mặt' : 'Chuyển khoản',
+          serviceName: `Phiếu thu: ${reason || 'Thu tiền'}`,
+          transferContent: note || reason || 'Phiếu thu Sổ quỹ',
+          bankRef: `PT${Date.now().toString().slice(-8)}`,
+          source: 'cashbook_in',
+          createdAt: nowIso,
+        });
+        showToast(`Đã lập Phiếu thu ${formatVND(amt)} vào ${isCash ? 'Quỹ Tiền mặt' : 'Quỹ Ngân hàng'}`);
+      } else if (type === 'out') {
+        const isCash = String(fundType || '').toLowerCase().includes('tiền mặt');
+        await postExpense({
+          ownerId: u.uid,
+          title: `Phiếu chi: ${reason || 'Chi vận hành'}${targetParty ? ` (${targetParty})` : ''}`,
+          amount: amt,
+          category: isCash ? 'Phiếu chi Tiền mặt' : 'Phiếu chi Ngân hàng',
+          paymentMethod: isCash ? 'Tiền mặt' : 'Ngân hàng',
+          note: note || '',
+          source: 'cashbook_out',
+          createdAt: nowIso,
+        });
+        showToast(`Đã lập Phiếu chi ${formatVND(amt)} từ ${isCash ? 'Quỹ Tiền mặt' : 'Quỹ Ngân hàng'}`);
+      } else if (type === 'move') {
+        const bankToCash = String(fundType || '').startsWith('Ngân hàng');
+        await postExpense({
+          ownerId: u.uid,
+          title: `Chuyển quỹ nội bộ (${bankToCash ? 'Ngân hàng → Tiền mặt' : 'Tiền mặt → Ngân hàng'}): ${reason || 'Điều chuyển'}`,
+          amount: amt,
+          category: 'Chuyển quỹ nội bộ',
+          paymentMethod: bankToCash ? 'Ngân hàng' : 'Tiền mặt',
+          note: note || '',
+          source: 'fund_transfer',
+          createdAt: nowIso,
+        });
+        await postTransfer({
+          ownerId: u.uid,
+          amount: amt,
+          customerName: 'Chuyển quỹ nội bộ',
+          senderBank: bankToCash ? 'Ngân hàng → Tiền mặt' : 'Tiền mặt → Ngân hàng',
+          paymentMethod: bankToCash ? 'Tiền mặt' : 'Chuyển khoản',
+          serviceName: `Nhận chuyển quỹ: ${reason || 'Điều chuyển'}`,
+          transferContent: note || 'Chuyển quỹ nội bộ Sổ quỹ',
+          bankRef: `CQ${Date.now().toString().slice(-8)}`,
+          source: 'fund_transfer',
+          createdAt: nowIso,
+        });
+        showToast(`Đã chuyển quỹ ${formatVND(amt)} (${bankToCash ? 'NH → Tiền mặt' : 'Tiền mặt → NH'})`);
+      }
+    } catch (err) {
+      showToast(err?.message || 'Không lưu được phiếu Sổ quỹ');
+    }
+  };
+
+  const handleCreateSupplyVoucher = async ({ actionType, supplyId, supplyName, unit, qty, amount, partnerName, branchName, note, newStock }) => {
+    const u = await ensureSignedIn();
+    if (!u) return;
+    await handleUpdateSupplyStock(supplyId, newStock);
+    const nowIso = new Date().toISOString();
+    const amt = Math.round(Number(amount) || 0);
+    try {
+      if (actionType === 'import' && amt > 0) {
+        const payload = {
+          ownerId: u.uid,
+          title: `Nhập hàng NCC${partnerName ? ` (${partnerName})` : ''}: ${supplyName} (+${formatDots(qty)} ${unit})`,
+          amount: amt,
+          category: EXPENSE_CATEGORIES[0] || 'Nhập hàng NCC',
+          paymentMethod: 'Ngân hàng',
+          note: note || '',
+          createdAt: nowIso,
+        };
+        if (!isFirebaseConfigured && u.uid !== 'demo-local') {
+          const res = await localApi('/api/local/expenses', 'POST', payload);
+          setExpenses((prev) => [res.item || { id: res.id, ...payload }, ...prev]);
+        } else if (!isFirebaseConfigured) {
+          setExpenses((prev) => [{ id: `demo-imp-${Date.now()}`, ...payload }, ...prev]);
+        } else {
+          await addDoc(collection(db, 'expenses'), payload);
+        }
+      } else if (actionType === 'return_supplier' && amt > 0) {
+        const payload = {
+          ownerId: u.uid,
+          amount: amt,
+          customerName: partnerName || 'Nhà cung cấp',
+          senderBank: 'Hoàn tiền NCC',
+          paymentMethod: 'Chuyển khoản',
+          serviceName: `Trả hàng NCC: ${supplyName} (-${formatDots(qty)} ${unit})`,
+          transferContent: note || 'Phiếu trả hàng nhập cho Nhà cung cấp',
+          bankRef: `THNCC${Date.now().toString().slice(-7)}`,
+          source: 'supplier_return',
+          createdAt: nowIso,
+        };
+        if (!isFirebaseConfigured && u.uid !== 'demo-local') {
+          const res = await localApi('/api/local/transfers', 'POST', payload);
+          setTransfers((prev) => [res.item || { id: res.id, ...payload }, ...prev]);
+        } else if (!isFirebaseConfigured) {
+          setTransfers((prev) => [{ id: `demo-ret-${Date.now()}`, ...payload }, ...prev]);
+        } else {
+          await addDoc(collection(db, 'transfers'), payload);
+        }
+      }
+      await handleAddAuditLog(
+        actionType === 'import'
+          ? `Nhập NCC ${partnerName || ''}: ${supplyName} (+${qty} ${unit})`
+          : actionType === 'return_supplier'
+            ? `Trả NCC ${partnerName || ''}: ${supplyName} (-${qty} ${unit})`
+            : `Chuyển kho sang ${branchName || 'chi nhánh khác'}: ${supplyName} (-${qty} ${unit})`
+      );
+      showToast(
+        actionType === 'import'
+          ? `Đã nhập kho +${formatDots(qty)} ${unit} ${supplyName}`
+          : actionType === 'return_supplier'
+            ? `Đã lập phiếu Trả hàng NCC ${supplyName}`
+            : `Đã xuất chuyển kho ${supplyName} sang ${branchName || 'chi nhánh khác'}`
+      );
+    } catch (err) {
+      showToast(err?.message || 'Lỗi khi ghi nhận chứng từ kho');
     }
   };
 
@@ -2819,6 +2979,7 @@ export default function App() {
             transfers={transfers}
             expenses={expenses}
             supplies={supplies}
+            shipments={shipments}
             onNavigate={setActiveTab}
             onOpenQuickTransfer={openNewTransfer}
             onOpenQuickExpense={openNewExpense}
@@ -2834,6 +2995,7 @@ export default function App() {
             supplies={supplies}
             customers={customers}
             staff={staff}
+            promos={promos}
             activeStaff={activeStaff}
             onSaveService={handleSaveService}
             onDeleteService={handleDeleteService}
@@ -2852,6 +3014,7 @@ export default function App() {
             onRefundTransfer={handleRefundTransfer}
             onOpenQuickTransfer={openNewTransfer}
             onTestWebhook={handleTestWebhook}
+            onCreateCashVoucher={handleCreateCashVoucher}
             onRequestConfirm={setConfirmDialog}
           />
         )}
@@ -2869,6 +3032,8 @@ export default function App() {
         )}
         {activeTab === 'supplies' && (
           <SuppliesTab
+            settings={settings}
+            branches={branches}
             expenses={expenses}
             supplies={supplies}
             onOpenQuickExpense={openNewExpense}
@@ -2877,6 +3042,7 @@ export default function App() {
             onUpdateSupplyStock={handleUpdateSupplyStock}
             onSaveSupplyItem={handleSaveSupplyItem}
             onDeleteSupplyItem={handleDeleteSupplyItem}
+            onCreateSupplyVoucher={handleCreateSupplyVoucher}
             onRequestConfirm={setConfirmDialog}
             hideCost={hideCost}
             onAddAuditLog={handleAddAuditLog}

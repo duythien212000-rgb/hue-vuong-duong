@@ -29,6 +29,7 @@ export default function OverviewTab({
   transfers,
   expenses,
   supplies,
+  shipments = [],
   onNavigate,
   onOpenQuickTransfer,
   onOpenQuickExpense,
@@ -52,18 +53,36 @@ export default function OverviewTab({
   const stats = useMemo(() => {
     const filteredTr = transfers.filter((i) => filterByPeriod(i.createdAt));
     const filteredExp = expenses.filter((e) => filterByPeriod(e.createdAt));
+    const positiveTr = filteredTr.filter((i) => (Number(i.amount) || 0) > 0);
     const bankTotal = filteredTr.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
     const expenseTotal = filteredExp.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
     const lowStockCount = supplies.filter((s) => s.stock <= s.minStock).length;
+    const stockValue = supplies.reduce((sum, s) => sum + (Number(s.stock) || 0) * (Number(s.importPrice) || 0), 0);
+    const avgOrderValue = positiveTr.length > 0 ? Math.round(bankTotal / positiveTr.length) : 0;
+    const netProfit = bankTotal - expenseTotal;
 
     return {
       bankTotal,
       transferCount: filteredTr.length,
+      positiveCount: positiveTr.length,
+      avgOrderValue,
       expenseTotal,
       expenseCount: filteredExp.length,
       lowStockCount,
+      stockValue,
+      netProfit,
     };
   }, [transfers, expenses, supplies, period, customDate]);
+
+  const shipmentQueues = useMemo(() => {
+    const countOf = (st) => shipments.filter((s) => (s.status || 'pending') === st).length;
+    return [
+      { id: 'pending', label: 'Chờ lấy hàng', count: countOf('pending'), color: '#92400E', bg: '#FEF3C7' },
+      { id: 'shipping', label: 'Đang giao hàng', count: countOf('shipping'), color: '#0369A1', bg: '#E0F2FE' },
+      { id: 'wait_to_confirm', label: 'Chờ xác nhận hoàn', count: countOf('wait_to_confirm'), color: '#B91C1C', bg: '#FEE2E2' },
+      { id: 'delivered', label: 'Đã giao thành công', count: countOf('delivered'), color: '#166534', bg: '#DCFCE7' },
+    ];
+  }, [shipments]);
 
   const chartDays = useMemo(() => {
     const days = [];
@@ -151,7 +170,7 @@ export default function OverviewTab({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
           gap: 10,
           marginBottom: 16,
         }}
@@ -195,24 +214,24 @@ export default function OverviewTab({
               >
                 <Icon size={17} />
               </span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{qa.label}</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{qa.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* 3 KPI Cards */}
+      {/* 4 Sapo-class Business KPI Cards */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
           gap: 12,
-          marginBottom: 18,
+          marginBottom: 14,
         }}
       >
         <div className="card-hero">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: 0.92, fontSize: 12.5 }}>
-            <span>Tiền chuyển khoản vào TK</span>
+            <span>Doanh thu thuần (CK &amp; Tiền)</span>
             <span style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(255,255,255,0.18)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
               <Wallet size={17} />
             </span>
@@ -221,13 +240,28 @@ export default function OverviewTab({
             {formatVND(stats.bankTotal)}
           </div>
           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 6 }}>
-            {stats.transferCount} giao dịch chuyển khoản
+            {stats.positiveCount} đơn • TB {formatVND(stats.avgOrderValue)}/đơn
           </div>
         </div>
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
-            <span>Chi phí nhập hàng</span>
+            <span>{hideCost ? 'Tổng đơn hàng' : 'Lợi nhuận tạm tính'}</span>
+            <span style={{ width: 32, height: 32, borderRadius: 10, background: '#DCFCE7', color: '#16A34A', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Sparkles size={17} />
+            </span>
+          </div>
+          <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, marginTop: 8, color: stats.netProfit >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+            {hideCost ? `${stats.positiveCount} đơn` : formatVND(stats.netProfit)}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+            {hideCost ? `TB ${formatVND(stats.avgOrderValue)}/đơn` : 'Doanh thu trừ chi phí kỳ lọc'}
+          </div>
+        </div>
+
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
+            <span>Chi phí nhập hàng &amp; Quỹ</span>
             <span style={{ width: 32, height: 32, borderRadius: 10, background: '#FEE2E2', color: 'var(--danger)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
               <TrendingDown size={17} />
             </span>
@@ -242,7 +276,7 @@ export default function OverviewTab({
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
-            <span>Tình trạng kho hàng</span>
+            <span>Tồn kho &amp; Giá trị kho</span>
             <span style={{ width: 32, height: 32, borderRadius: 10, background: '#EDE9FE', color: '#7C3AED', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
               <Package size={17} />
             </span>
@@ -256,11 +290,48 @@ export default function OverviewTab({
               color: stats.lowStockCount > 0 ? 'var(--warning)' : 'var(--success)',
             }}
           >
-            {stats.lowStockCount > 0 ? `${stats.lowStockCount} món sắp hết` : 'Đủ dùng'}
+            {stats.lowStockCount > 0 ? `${stats.lowStockCount} món sắp hết` : `${supplies.length} mã đủ hàng`}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-            Tổng {supplies.length} loại vật tư theo dõi
+            {hideCost ? `Đang theo dõi ${supplies.length} sản phẩm` : `Giá trị vốn tồn: ${formatVND(stats.stockValue)}`}
           </div>
+        </div>
+      </div>
+
+      {/* Pending Fulfillment Queues (Sapo-style "Đơn hàng cần xử lý") */}
+      <div className="card" style={{ marginBottom: 16, padding: '12px 16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+          <strong style={{ fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Truck size={15} color="var(--brand-primary)" /> Đơn hàng &amp; Vận đơn cần xử lý
+          </strong>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate?.('shipping')}>
+            Mở quản lý vận đơn →
+          </button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+          {shipmentQueues.map((q) => (
+            <button
+              key={q.id}
+              type="button"
+              onClick={() => onNavigate?.('shipping')}
+              style={{
+                padding: '8px 12px',
+                borderRadius: 10,
+                border: '1px solid var(--border-hairline)',
+                background: q.bg,
+                color: q.color,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                cursor: 'pointer',
+                fontWeight: 700,
+                fontSize: 12.5,
+              }}
+            >
+              <span>{q.label}</span>
+              <span className="tabular-nums" style={{ fontSize: 16 }}>{q.count}</span>
+            </button>
+          ))}
         </div>
       </div>
 
