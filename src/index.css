@@ -695,7 +695,9 @@ body {
   }
 }
 
-.modal-sheet {
+.modal-sheet,
+.modal,
+.modal-card {
   width: 100%;
   max-width: 500px;
   max-height: 90dvh;
@@ -708,7 +710,9 @@ body {
 }
 
 @media (min-width: 600px) {
-  .modal-sheet {
+  .modal-sheet,
+  .modal,
+  .modal-card {
     border-radius: var(--radius-lg);
     padding: 24px;
   }

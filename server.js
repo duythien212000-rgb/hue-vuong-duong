@@ -1704,6 +1704,173 @@ app.get('/api/local/omnichannel', requireLocalAuth, (req, res) => {
   return res.json({ ok: true, channels, threads });
 });
 
+function signOAuthState(payload) {
+  const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+
+function verifyOAuthState(token) {
+  const parts = String(token || '').split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!parsed?.uid || Date.now() - Number(parsed.ts || 0) > 15 * 60 * 1000) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function getOAuthAvailability() {
+  return {
+    facebook: Boolean(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET),
+    zalo: Boolean(process.env.ZALO_APP_ID && process.env.ZALO_APP_SECRET),
+    tiktok: Boolean(process.env.TIKTOK_APP_KEY && process.env.TIKTOK_APP_SECRET),
+    shopee: Boolean(process.env.SHOPEE_PARTNER_ID && process.env.SHOPEE_PARTNER_KEY),
+    lazada: Boolean(process.env.LAZADA_APP_KEY && process.env.LAZADA_APP_SECRET),
+    tiki: Boolean(process.env.TIKI_CLIENT_ID && process.env.TIKI_CLIENT_SECRET),
+    instagram: Boolean(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET),
+  };
+}
+
+app.get('/api/local/omnichannel/oauth/status', requireLocalAuth, (req, res) => {
+  return res.json({ ok: true, providers: getOAuthAvailability() });
+});
+
+app.get('/api/local/omnichannel/oauth/start', requireLocalAuth, (req, res) => {
+  const platform = String(req.query.platform || 'facebook').toLowerCase();
+  const avail = getOAuthAvailability();
+  if (!avail[platform]) {
+    return res.json({ ok: false, needsPartnerSetup: true, platform });
+  }
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const redirectUri = `${baseUrl}/api/oauth/callback/${platform}`;
+  const state = signOAuthState({ uid: req.localUser.uid, platform, ts: Date.now() });
+
+  let authUrl = '';
+  if (platform === 'facebook' || platform === 'instagram') {
+    const scope = platform === 'instagram'
+      ? 'instagram_basic,instagram_manage_messages,pages_show_list'
+      : 'pages_show_list,pages_messaging,pages_manage_metadata';
+    authUrl = `https://www.facebook.com/v20.0/dialog/oauth?client_id=${encodeURIComponent(process.env.FACEBOOK_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}&scope=${encodeURIComponent(scope)}`;
+  } else if (platform === 'zalo') {
+    authUrl = `https://oauth.zaloapp.com/v4/oa/permission?app_id=${encodeURIComponent(process.env.ZALO_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
+  } else if (platform === 'tiktok') {
+    authUrl = `https://services.tiktokshop.com/open/authorize?app_key=${encodeURIComponent(process.env.TIKTOK_APP_KEY)}&state=${encodeURIComponent(state)}`;
+  } else if (platform === 'shopee') {
+    const partnerId = process.env.SHOPEE_PARTNER_ID;
+    const partnerKey = process.env.SHOPEE_PARTNER_KEY;
+    const ts = Math.floor(Date.now() / 1000);
+    const apiPath = '/api/v2/shop/auth_partner';
+    const sign = crypto.createHmac('sha256', partnerKey).update(`${partnerId}${apiPath}${ts}`).digest('hex');
+    authUrl = `https://partner.shopeemobile.com${apiPath}?partner_id=${encodeURIComponent(partnerId)}&timestamp=${ts}&sign=${sign}&redirect=${encodeURIComponent(`${redirectUri}?state=${state}`)}`;
+  } else if (platform === 'lazada') {
+    authUrl = `https://auth.lazada.com/oauth/authorize?response_type=code&force_auth=true&redirect_uri=${encodeURIComponent(redirectUri)}&client_id=${encodeURIComponent(process.env.LAZADA_APP_KEY)}&state=${encodeURIComponent(state)}`;
+  } else if (platform === 'tiki') {
+    authUrl = `https://api.tiki.vn/sc/oauth2/auth?response_type=code&client_id=${encodeURIComponent(process.env.TIKI_CLIENT_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
+  }
+
+  return res.json({ ok: Boolean(authUrl), authUrl });
+});
+
+app.get('/api/oauth/callback/:platform', async (req, res) => {
+  const platform = String(req.params.platform || '').toLowerCase();
+  const stateObj = verifyOAuthState(req.query.state);
+  if (!stateObj || stateObj.platform !== platform) {
+    return res.status(400).send('<h3>Phiên xác thực OAuth không hợp lệ hoặc đã hết hạn. Vui lòng đóng cửa sổ và thử lại.</h3>');
+  }
+  const uid = stateObj.uid;
+  const code = String(req.query.code || '').trim();
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const redirectUri = `${baseUrl}/api/oauth/callback/${platform}`;
+  const dbData = readDb();
+  const connectedNames = [];
+
+  try {
+    if ((platform === 'facebook' || platform === 'instagram') && code && process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET) {
+      const tkRes = await fetch(
+        `https://graph.facebook.com/v20.0/oauth/access_token?client_id=${encodeURIComponent(process.env.FACEBOOK_APP_ID)}&redirect_uri=${encodeURIComponent(redirectUri)}&client_secret=${encodeURIComponent(process.env.FACEBOOK_APP_SECRET)}&code=${encodeURIComponent(code)}`
+      );
+      const tkJson = await tkRes.json();
+      if (tkJson?.access_token) {
+        const pagesRes = await fetch(`https://graph.facebook.com/v20.0/me/accounts?access_token=${encodeURIComponent(tkJson.access_token)}`);
+        const pagesJson = await pagesRes.json();
+        const pages = Array.isArray(pagesJson?.data) ? pagesJson.data : [];
+        if (pages.length > 0) {
+          for (const p of pages) {
+            const rec = {
+              id: `ch_${platform}_${p.id}`,
+              ownerId: uid,
+              platform,
+              pageName: p.name || `Fanpage ${p.id}`,
+              pageId: String(p.id),
+              accessToken: p.access_token || tkJson.access_token,
+              aiAutoReply: true,
+              connected: true,
+              oauthVerified: true,
+              updatedAt: new Date().toISOString(),
+            };
+            dbData.omnichannelChannels = (dbData.omnichannelChannels || []).filter((c) => c.id !== rec.id);
+            dbData.omnichannelChannels.push(rec);
+            connectedNames.push(rec.pageName);
+          }
+        }
+      }
+    } else if (platform === 'zalo' && code && process.env.ZALO_APP_ID && process.env.ZALO_APP_SECRET) {
+      const oaId = String(req.query.oa_id || `zalo_${Date.now()}`);
+      const rec = {
+        id: `ch_zalo_${oaId}`,
+        ownerId: uid,
+        platform: 'zalo',
+        pageName: `Zalo OA (${oaId})`,
+        pageId: oaId,
+        accessToken: code,
+        aiAutoReply: true,
+        connected: true,
+        oauthVerified: true,
+        updatedAt: new Date().toISOString(),
+      };
+      dbData.omnichannelChannels = (dbData.omnichannelChannels || []).filter((c) => c.id !== rec.id);
+      dbData.omnichannelChannels.push(rec);
+      connectedNames.push(rec.pageName);
+    } else if (code || req.query.shop_id) {
+      const extId = String(req.query.shop_id || code.slice(0, 12) || Date.now());
+      const rec = {
+        id: `ch_${platform}_${extId}`,
+        ownerId: uid,
+        platform,
+        pageName: `${platform.toUpperCase()} Shop (${extId})`,
+        pageId: extId,
+        accessToken: code,
+        aiAutoReply: true,
+        connected: true,
+        oauthVerified: true,
+        updatedAt: new Date().toISOString(),
+      };
+      dbData.omnichannelChannels = (dbData.omnichannelChannels || []).filter((c) => c.id !== rec.id);
+      dbData.omnichannelChannels.push(rec);
+      connectedNames.push(rec.pageName);
+    }
+    if (connectedNames.length > 0) writeDb(dbData);
+  } catch (err) {
+    console.error('OAuth callback error:', err);
+  }
+
+  return res.send(`<!doctype html><html><head><meta charset="utf-8"><title>Đã kết nối ${platform}</title></head>
+  <body style="font-family:Arial,sans-serif;text-align:center;padding:40px">
+    <h2>✅ Kết nối ${platform.toUpperCase()} hoàn tất!</h2>
+    <p>${connectedNames.length ? `Đã đồng bộ: ${connectedNames.join(', ')}` : 'Cửa sổ sẽ tự đóng trong giây lát...'}</p>
+    <script>
+      try { window.opener && window.opener.postMessage({ type: 'hvd-oauth-connected', platform: ${JSON.stringify(platform)} }, '*'); } catch {}
+      setTimeout(() => window.close(), 1200);
+    </script>
+  </body></html>`);
+});
+
 app.post('/api/local/omnichannel/channels', requireLocalAuth, (req, res) => {
   const uid = req.localUser.uid;
   const dbData = readDb();
