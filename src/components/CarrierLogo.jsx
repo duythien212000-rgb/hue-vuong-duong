@@ -44,12 +44,12 @@ export default function CarrierLogo({ carrierId }) {
       );
     case 'GHN':
       return (
-        <svg viewBox="0 0 132 36" width="132" height="36" aria-label="GiaoHangNhanh">
+        <svg viewBox="0 0 140 36" width="140" height="36" aria-label="GiaoHangNhanh">
           <rect x="0" y="6" width="24" height="24" rx="5" fill="#F26522" />
           <path d="M6 15h12v7H6z" fill="#fff" opacity="0.92" />
           <path d="M5 13l7-3 7 3" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-          <text x="30" y="18" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="800" fontSize="11" fill="#F26522">GiaoHangNhanh</text>
-          <text x="30" y="28.5" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="600" fontSize="8.5" fill="#0284C7">Giao siêu nhanh • Thu hộ COD</text>
+          <text x="30" y="18" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="800" fontSize="11.5" fill="#F26522">GiaoHangNhanh</text>
+          <text x="30" y="29" fontFamily="Be Vietnam Pro, sans-serif" fontWeight="600" fontSize="8.5" fill="#0284C7">Nhanh nội thành • COD</text>
         </svg>
       );
     case 'GHTK':

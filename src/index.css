@@ -58,7 +58,7 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .tabular-nums {
@@ -93,13 +93,14 @@ body {
     flex-direction: column;
     width: 248px;
     flex-shrink: 0;
+    align-self: flex-start;
     background: #182537;
     color: #E2E8F0;
     border-right: 1px solid #0F172A;
     padding: 16px 12px;
     position: sticky;
     top: 0;
-    height: 100dvh;
+    height: 100vh;
     overflow-y: auto;
   }
 }
