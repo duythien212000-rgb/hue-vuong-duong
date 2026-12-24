@@ -175,6 +175,7 @@ export default function OmnichannelChatTab({
       const res = await localApi('/api/local/omnichannel/ai-suggest', 'POST', {
         customerMessage: lastCustomerMsg,
         customerName: activeThread.customerName,
+        recentMessages: (activeThread.messages || []).slice(-6),
       });
       if (res?.ok && res.suggestion) {
         setReplyText(res.suggestion);

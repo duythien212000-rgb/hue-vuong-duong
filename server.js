@@ -1591,26 +1591,107 @@ app.post('/api/ai-support', async (req, res) => {
 });
 
 // --- Omnichannel Chat (Facebook / Zalo OA / Shopee / Instagram) + AI Sales Assistant ---
-function buildSmartSalesReply(customerMessage, shopName, services = []) {
-  const msg = String(customerMessage || '').toLowerCase();
-  const matchedProduct = services.find((s) =>
-    String(s.name || '').toLowerCase().split(/\s+/).some((w) => w.length >= 3 && msg.includes(w))
-  ) || services[0];
+function normalizeVi(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  const priceText = matchedProduct
-    ? `${matchedProduct.name} hiện có giá ${Number(matchedProduct.price || 0).toLocaleString('vi-VN')}đ`
-    : 'các sản phẩm bên shop đang có sẵn hàng ạ';
+function buildSmartSalesReply(customerMessage, shopName, services = [], customerName = '') {
+  const raw = String(customerMessage || '').trim();
+  const msg = normalizeVi(raw)
+    .replace(/\bbn\b/g, 'bao nhieu')
+    .replace(/\bko\b|\bk\b/g, 'khong')
+    .replace(/\bdc\b/g, 'duoc')
+    .replace(/\bsz\b/g, 'size')
+    .replace(/\bsp\b/g, 'san pham');
+  const callName = customerName && !customerName.startsWith('Khách') ? customerName : 'bạn';
 
-  if (/gia|bao nhieu|nhieu tien|bn/.test(msg)) {
-    return `Dạ chào bạn! ${priceText}. Bạn cho ${shopName} xin SĐT & địa chỉ để lên đơn và báo phí ship ưu đãi nhất cho mình nhé!`;
+  // 1. Playful / funny / banter questions ("hỏi vui vui")
+  if (/(ban nguoi yeu|co nguoi yeu|lam nguoi yeu|tuyen nguoi yeu|fa\b|e qua)/.test(msg)) {
+    return `Dạ người yêu thì bên ${shopName} chưa nhập kho kịp rồi ${callName} ơi 😄 Nhưng mà chốt đơn bên em xong, đồ xinh/chất lượng lên là tự tin thu hút 'người ấy' ngay ạ ✨ Mình đang thích phong cách nào để em gợi ý nha?`;
   }
-  if (/ship|giao|van chuyen|cod/.test(msg)) {
-    return `Dạ ${shopName} giao hàng toàn quốc (GHTK, GHN, Viettel Post, J&T) nhận hàng kiểm tra rồi thanh toán COD hoặc quét VietQR đều được ạ. Mình chốt đơn này cho bạn luôn nhé?`;
+  if (/(xinh gai|dep trai|chu shop|ai dang nhan|co phai robot|co phai bot|ai rep)/.test(msg)) {
+    return `Dạ bên ${shopName} toàn team nhiệt tình, vui tính trực tin nhắn 24/7 phục vụ ${callName} nè 🥰 Quan trọng là hàng chuẩn đẹp, tư vấn có tâm. Nay mình đang tìm món nào để em chọn giúp nha!`;
   }
-  if (/dat|mua|chot|lay|size|mau/.test(msg) || /\b0\d{8,10}\b/.test(msg)) {
-    return `Dạ tuyệt vời ạ! ${shopName} đã ghi nhận thông tin đặt hàng của bạn (${priceText}). Shop lên đơn gửi xác nhận ngay trong khung chat cho bạn nha!`;
+  if (/(hoi cho vui|hoi vui|xem thoi|ngo choi|chua mua|tham khao thoi|dua thoi)/.test(msg)) {
+    return `Dạ thoải mái đi ${callName} ơi, ghé hỏi chuyện cho vui là shop quý lắm rồi! 😊 Cần xem mẫu hay tham khảo giá món nào cứ nhắn em báo liền, không mua cũng vui vẻ tư vấn nhiệt tình ạ!`;
   }
-  return `Dạ ${shopName} xin chào bạn! ${priceText}. Bạn cần tư vấn thêm về mẫu/size hay muốn lên đơn ngay cứ nhắn mình hỗ trợ liền ạ!`;
+  if (/(buon qua|chan qua|met qua|stress)/.test(msg)) {
+    return `Ủa sao nay ${callName} lại buồn vậy nè 🥺 Tự thưởng cho mình một món đồ mới tinh tươm đảm bảo vui lên liền luôn! Để em chọn vài mẫu xinh giá mềm cho mình ngắm thử nhé ✨`;
+  }
+  if (/^(haha|hihi|hehe|kkk|lol|😂|🤣)/.test(msg)) {
+    return `Haha ${callName} vui tính quá đi 😄 Cần em tư vấn thêm mẫu nào hay lên đơn ship tận nơi cứ ới em nha!`;
+  }
+
+  // 2. Match specific product from shop's real catalog
+  const msgWords = new Set(msg.split(/[^a-z0-9]+/).filter((w) => w.length >= 2));
+  let bestProduct = null;
+  let bestHits = 0;
+  for (const s of services) {
+    const sNorm = normalizeVi(s.name || '');
+    const sWords = sNorm.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+    let hits = 0;
+    for (const w of sWords) {
+      if (msgWords.has(w)) hits += 1;
+    }
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestProduct = s;
+    }
+  }
+
+  // 3. Bargain / Discount / Expensive
+  if (/(bot|giam gia|mac qua|dat qua|freeship|mien ship|khuyen mai|uu dai|voucher)/.test(msg)) {
+    const itemRef = bestProduct ? `mẫu ${bestProduct.name} (${Number(bestProduct.price || 0).toLocaleString('vi-VN')}đ)` : 'các sản phẩm bên em';
+    return `Dạ giá ${itemRef} bên ${shopName} niêm yết sát gốc rồi ạ, nhưng riêng ${callName} chốt đơn hôm nay em hỗ trợ ưu đãi phí ship / tặng kèm quà tri ân nha! Mình lấy mấy món để em tính tổng ưu đãi luôn ạ?`;
+  }
+
+  // 4. Specific product inquiry
+  if (bestProduct && bestHits >= 1) {
+    const pPrice = Number(bestProduct.price || 0).toLocaleString('vi-VN');
+    if (/(dat|mua|chot|lay|gui)/.test(msg) || /\b0\d{8,10}\b/.test(msg)) {
+      return `Dạ tuyệt vời! Em chốt ngay **${bestProduct.name}** (${pPrice}đ) cho ${callName} nhé. Em lên đơn gửi xác nhận ngay trong khung chat để mình kiểm tra lại nha!`;
+    }
+    return `Dạ mẫu **${bestProduct.name}** bên ${shopName} đang có sẵn hàng, giá **${pPrice}đ** ạ! ${callName} muốn lấy mấy phần / size hay màu nào để em tư vấn kỹ hơn và giữ hàng cho mình nha?`;
+  }
+
+  // 5. Shipping / COD inquiry
+  if (/(ship|giao hang|van chuyen|cod|bao lau nhan|phi ship)/.test(msg)) {
+    return `Dạ ${shopName} giao nhanh toàn quốc qua GHTK, GHN, Viettel Post, J&T (1–3 ngày nhận được ạ). Mình được kiểm tra hàng rồi mới thanh toán COD hoặc quét VietQR đều tiện! ${callName} ở quận/tỉnh nào để em check phí ship rẻ nhất cho nha?`;
+  }
+
+  // 6. General / Open-ended inquiry ("shop bán gì", "có mẫu nào", "giá sao", "tư vấn")
+  if (/(ban gi|co gi|mau nao|tu van|menu|danh sach|bao nhieu|gia sao|con hang)/.test(msg)) {
+    if (services.length > 0) {
+      const topList = services
+        .slice(0, 3)
+        .map((s) => `• ${s.name}: ${Number(s.price || 0).toLocaleString('vi-VN')}đ`)
+        .join('\n');
+      return `Dạ chào ${callName}! Bên ${shopName} đang sẵn các mẫu bán chạy nhất ạ:\n${topList}\n${callName} đang quan tâm dòng sản phẩm hay tầm giá nào để em gửi chi tiết cho mình nhé?`;
+    }
+    return `Dạ chào ${callName}! ${shopName} chuyên cung cấp hàng tuyển chọn, giá tốt và hỗ trợ giao tận nơi toàn quốc ạ. ${callName} đang tìm loại sản phẩm cụ thể nào để em tư vấn chuẩn gu cho mình nha?`;
+  }
+
+  // 7. Direct order / phone number without specific product match
+  if (/(dat hang|len don|chot don|mua hang)/.test(msg) || /\b0\d{8,10}\b/.test(msg)) {
+    return `Dạ em nhận được thông tin đặt hàng của ${callName} rồi ạ! Mình nhắn giúp em tên sản phẩm + số lượng muốn lấy để em bấm chốt đơn ngay trong khung chat cho mình nha!`;
+  }
+
+  // 8. Greeting / Thanks / Default warm human response
+  if (/^(chao|hi|hello|alo|xin chao|hey)/.test(msg)) {
+    return `Dạ ${shopName} xin chào ${callName} ạ! 🥰 Hôm nay mình đang tìm sản phẩm gì hay cần em tư vấn mẫu nào cứ nhắn thoải mái nha!`;
+  }
+  if (/(cam on|thank|ok|de xem|suy nghi)/.test(msg)) {
+    return `Dạ không có gì đâu ạ, ${callName} cứ xem thoải mái nha! Cần hỗ trợ thêm gì cứ nhắn ${shopName} bất cứ lúc nào ❤️`;
+  }
+
+  return `Dạ ${shopName} nghe rõ rồi ạ! ${callName} đang muốn tìm mẫu cụ thể nào hay cần tư vấn về giá & giao hàng cứ nhắn tự nhiên, em hỗ trợ mình liền nhé 😊`;
 }
 
 app.get('/api/local/omnichannel', requireLocalAuth, (req, res) => {
@@ -1661,12 +1742,14 @@ app.post('/api/local/omnichannel/ai-suggest', requireLocalAuth, async (req, res)
   const services = (dbData.services || []).filter((s) => s.ownerId === uid);
   const customerMessage = String(req.body?.customerMessage || '').trim();
   const customerName = String(req.body?.customerName || 'Khách hàng').trim();
+  const recentMessages = Array.isArray(req.body?.recentMessages) ? req.body.recentMessages.slice(-6) : [];
 
   const apiKey = process.env.GEMINI_API_KEY || '';
   if (apiKey && customerMessage) {
     try {
-      const catalog = services.slice(0, 12).map((s) => `- ${s.name}: ${Number(s.price || 0).toLocaleString('vi-VN')}đ`).join('\n');
-      const prompt = `Bạn là nhân viên tư vấn bán hàng thân thiện của "${shopName}".\nDanh sách sản phẩm hiện có:\n${catalog || '(Chưa có sản phẩm mẫu)'}\nKhách hàng "${customerName}" vừa nhắn: "${customerMessage}"\nHãy trả lời ngắn gọn, tự nhiên bằng tiếng Việt (1-3 câu), báo đúng giá nếu có trong danh sách và khéo léo xin SĐT/địa chỉ để chốt đơn.`;
+      const catalog = services.slice(0, 15).map((s) => `- ${s.name}: ${Number(s.price || 0).toLocaleString('vi-VN')}đ`).join('\n');
+      const historyText = recentMessages.map((m) => `${m.sender === 'customer' ? 'Khách' : 'Shop'}: ${m.text}`).join('\n');
+      const prompt = `Bạn là nhân viên tư vấn bán hàng thật người Việt của "${shopName}" — nói chuyện tự nhiên, duyên dáng, có tâm.\nDanh sách sản phẩm hiện có:\n${catalog || '(Shop chưa nhập danh sách sản phẩm mẫu)'}\nNgữ cảnh hội thoại gần đây:\n${historyText || '(Tin nhắn mới)'}\nKhách "${customerName}" vừa nhắn: "${customerMessage}"\nQuy tắc:\n1. Nếu khách hỏi sản phẩm cụ thể: báo đúng giá trong danh sách và hỏi thêm nhu cầu/size/số lượng.\n2. Nếu khách hỏi chung chung ("shop bán gì", "có mẫu nào"): gợi ý 2-3 món tiêu biểu kèm giá hoặc hỏi khéo nhu cầu.\n3. Nếu khách hỏi vui vui / đùa giỡn ("bán người yêu không", "hỏi cho vui"): đáp hóm hỉnh, thân thiện rồi khéo léo kéo về tư vấn sản phẩm.\n4. Trả lời ngắn gọn 1-3 câu tự nhiên như người thật.`;
       const r = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
@@ -1684,7 +1767,7 @@ app.post('/api/local/omnichannel/ai-suggest', requireLocalAuth, async (req, res)
   }
   return res.json({
     ok: true,
-    suggestion: buildSmartSalesReply(customerMessage, shopName, services),
+    suggestion: buildSmartSalesReply(customerMessage, shopName, services, customerName),
     source: 'smart-local',
   });
 });
@@ -1723,7 +1806,13 @@ app.post('/api/local/omnichannel/simulate', requireLocalAuth, (req, res) => {
   const platform = String(req.body?.platform || ['facebook', 'zalo', 'shopee', 'instagram'][Math.floor(Math.random() * 4)]);
   const customerName = String(req.body?.customerName || ['Lan Anh', 'Minh Thư', 'Ngọc Hà', 'Hoàng Nam'][Math.floor(Math.random() * 4)]);
   const customerPhone = String(req.body?.customerPhone || '0986660679');
-  const text = String(req.body?.text || `Shop ơi tư vấn giúp mình ${sampleItem} còn hàng không ạ? Giá bao nhiêu? SĐT mình ${customerPhone}`);
+  const sampleMessages = [
+    `Shop ơi tư vấn giúp mình ${sampleItem} còn hàng không ạ? Giá bao nhiêu? SĐT mình ${customerPhone}`,
+    `Shop mình bán những gì vậy ạ? Tư vấn cho mình vài mẫu bán chạy với`,
+    `Shop ơi có bán người yêu không chứ mình ế quá 😆`,
+    `Mẫu này giá hơi cao, bớt chút hoặc freeship được không shop?`,
+  ];
+  const text = String(req.body?.text || sampleMessages[Math.floor(Math.random() * sampleMessages.length)]);
 
   const thread = {
     id: `thr_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
@@ -1740,7 +1829,7 @@ app.post('/api/local/omnichannel/simulate', requireLocalAuth, (req, res) => {
   };
 
   // Auto-reply by AI if any channel or default AI auto-reply is active
-  const aiReply = buildSmartSalesReply(text, shopName, services);
+  const aiReply = buildSmartSalesReply(text, shopName, services, customerName);
   thread.messages.push({
     id: `msg_${Date.now() + 1}`,
     sender: 'ai',
@@ -1863,7 +1952,7 @@ app.post('/api/webhook/omnichannel/:uid', (req, res) => {
     });
 
     const services = (dbData.services || []).filter((s) => s.ownerId === uid);
-    const aiReply = buildSmartSalesReply(text, shop.shopName || 'Cửa hàng', services);
+    const aiReply = buildSmartSalesReply(text, shop.shopName || 'Cửa hàng', services, customerName);
     thread.messages.push({
       id: `msg_${Date.now() + 1}`,
       sender: 'ai',
