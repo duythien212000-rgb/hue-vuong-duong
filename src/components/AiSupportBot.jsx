@@ -81,7 +81,7 @@ export function CuteRobotAvatar({ size = 40 }) {
 const TAB_LABELS = {
   overview: 'Tổng quan',
   pos: 'Bán hàng (POS)',
-  transfers: 'Tiền vào TK',
+  bank: 'Tiền vào TK',
   supplies: 'Kho & Giá nhập',
   customers: 'Khách hàng',
   omnichannel: 'Chat đa kênh',
@@ -231,7 +231,7 @@ const KNOWLEDGE_BASE = [
   },
   {
     id: 'bank-sync',
-    tabs: ['bank-sync', 'transfers'],
+    tabs: ['bank-sync', 'bank'],
     phrases: ['doc tin', 'tin nhan', 'tu dong', 'webhook', 'sepay', 'casso', 'bien dong so du', 'giao dich mau', 'tien vao', 'iphone', 'android'],
     tokens: ['doc', 'tin', 'nhan', 'tu', 'dong', 'webhook', 'sepay', 'casso', 'mau'],
     targetTab: 'bank-sync',
@@ -243,10 +243,10 @@ const KNOWLEDGE_BASE = [
   },
   {
     id: 'transfers',
-    tabs: ['transfers'],
+    tabs: ['bank'],
     phrases: ['tien vao tai khoan', 'so thu chi', 'cong tien', 'lich su chuyen khoan'],
     tokens: ['tien', 'vao', 'thu', 'chi'],
-    targetTab: 'transfers',
+    targetTab: 'bank',
     answer:
       'Mục **Tiền vào TK** là sổ ghi nhận toàn bộ tiền khách chuyển khoản & tiền mặt đã thu:\n' +
       '• Tự động cộng khi nhận Webhook từ **Đọc tin CK** hoặc khi chốt đơn ở POS.\n' +

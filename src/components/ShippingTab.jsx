@@ -138,7 +138,7 @@ const CARRIER_CATALOG = [
     color: '#CA8A04',
     badge: 'Phủ 100% xã phường',
     desc: 'Giao hàng ổn định tới vùng sâu vùng xa, hải đảo.',
-    portal: 'https://donhang.vnpost.vn',
+    portal: 'https://my.vnpost.vn',
     fields: [
       { key: 'vnpostToken', label: 'Mã kết nối / Customer Code VNPost *', placeholder: 'Nhập mã kết nối VNPost' },
     ],
