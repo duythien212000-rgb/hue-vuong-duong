@@ -5,6 +5,7 @@ import {
   Download,
   Edit3,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   Zap,
@@ -23,6 +24,7 @@ export default function BankLedgerTab({
   expenses,
   onEditTransfer,
   onDeleteTransfer,
+  onRefundTransfer,
   onOpenQuickTransfer,
   onTestWebhook,
   onRequestConfirm,
@@ -187,8 +189,14 @@ export default function BankLedgerTab({
                         NH: {item.senderBank}
                       </span>
                     )}
-                    <span className="badge badge-success">
-                      {item.source === 'webhook' ? 'Tự động từ thông báo' : 'Chuyển khoản TK'}
+                    <span className={`badge ${(Number(item.amount) || 0) < 0 ? 'badge-danger' : 'badge-success'}`}>
+                      {(Number(item.amount) || 0) < 0
+                        ? 'Trả hàng / Hoàn tiền'
+                        : item.source === 'webhook'
+                          ? 'Tự động từ thông báo'
+                          : item.source === 'omnichannel-chat'
+                            ? 'Chốt từ Chat đa kênh'
+                            : 'Chuyển khoản / Đơn hàng'}
                     </span>
                   </div>
                   <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 3 }}>
@@ -207,10 +215,37 @@ export default function BankLedgerTab({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                <div className="tabular-nums" style={{ fontSize: 16.5, fontWeight: 700, color: 'var(--success)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                  <ArrowDownLeft size={15} /> +{formatVND(item.amount)}
+                <div
+                  className="tabular-nums"
+                  style={{
+                    fontSize: 16.5,
+                    fontWeight: 700,
+                    color: (Number(item.amount) || 0) < 0 ? 'var(--danger)' : 'var(--success)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 3,
+                  }}
+                >
+                  <ArrowDownLeft size={15} /> {(Number(item.amount) || 0) < 0 ? `-${formatVND(Math.abs(item.amount))}` : `+${formatVND(item.amount)}`}
                 </div>
-                <div style={{ display: 'flex', gap: 4 }}>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  {(Number(item.amount) || 0) > 0 && onRefundTransfer && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ padding: '4px 8px', color: '#B91C1C' }}
+                      onClick={() =>
+                        onRequestConfirm({
+                          title: 'Trả hàng / Hoàn tiền đơn này?',
+                          message: `Hệ thống sẽ ghi nhận hoàn tiền -${formatVND(item.amount)} cho đơn "${item.serviceName}" để trừ khỏi doanh thu.`,
+                          confirmLabel: 'Xác nhận Trả hàng',
+                          onConfirm: () => onRefundTransfer(item),
+                        })
+                      }
+                    >
+                      <RotateCcw size={13} /> Trả hàng
+                    </button>
+                  )}
                   <button
                     className="btn btn-secondary btn-sm"
                     style={{ padding: '4px 8px' }}

@@ -528,16 +528,32 @@ export function getDaysInStock(restockedAt) {
   return Math.max(0, Math.floor(diff / 86400000));
 }
 
+export function formatOrderCode(settings = {}, seq = 1001) {
+  const prefix = settings?.orderPrefix ?? '#';
+  const suffix = settings?.orderSuffix || '';
+  return `${prefix}${seq}${suffix}`;
+}
+
 export function estimateShippingQuotes(weightGram = 500, zone = 'inter') {
   const kg = Math.max(0.5, (Number(weightGram) || 500) / 1000);
   const extraSteps = Math.max(0, Math.ceil((kg - 0.5) / 0.5));
   const isLocal = zone === 'local';
   const carriers = [
+    { id: 'SPX', name: 'SPX Express', fee: (isLocal ? 16500 : 27000) + extraSteps * (isLocal ? 3000 : 5000), eta: isLocal ? '1 ngày' : '2–3 ngày' },
     { id: 'GHTK', name: 'Giao Hàng Tiết Kiệm', fee: (isLocal ? 18000 : 28000) + extraSteps * (isLocal ? 3000 : 5000), eta: isLocal ? '1 ngày' : '2–3 ngày' },
     { id: 'J&T', name: 'J&T Express', fee: (isLocal ? 17500 : 29000) + extraSteps * (isLocal ? 3500 : 5500), eta: isLocal ? '1–2 ngày' : '2–3 ngày' },
+    { id: 'BEST', name: 'BEST Express', fee: (isLocal ? 17000 : 28500) + extraSteps * (isLocal ? 3000 : 5000), eta: isLocal ? '1–2 ngày' : '2–3 ngày' },
     { id: 'GHN', name: 'Giao Hàng Nhanh', fee: (isLocal ? 20000 : 31000) + extraSteps * (isLocal ? 3500 : 5000), eta: isLocal ? 'Trong ngày' : '1–2 ngày' },
     { id: 'VTP', name: 'Viettel Post', fee: (isLocal ? 19000 : 30000) + extraSteps * (isLocal ? 3000 : 4500), eta: isLocal ? '1–2 ngày' : '2–4 ngày' },
+    { id: 'VNPOST', name: 'Vietnam Post', fee: (isLocal ? 18500 : 29500) + extraSteps * (isLocal ? 3000 : 4500), eta: isLocal ? '1–2 ngày' : '2–4 ngày' },
   ];
+  if (isLocal) {
+    carriers.push(
+      { id: 'AHAMOVE', name: 'Ahamove (Hỏa tốc)', fee: 26000 + extraSteps * 4000, eta: '1–2 giờ' },
+      { id: 'GRAB', name: 'GrabExpress', fee: 28000 + extraSteps * 4500, eta: '30–60 phút' },
+      { id: 'GREENSM', name: 'Xanh SM Express', fee: 25000 + extraSteps * 4000, eta: '30–60 phút' }
+    );
+  }
   return carriers.sort((a, b) => a.fee - b.fee);
 }
 
@@ -546,7 +562,7 @@ export function printReceiptWindow({ shopName, slogan, customerName, customerPho
   if (!win) return false;
   const rowsHtml = items.length
     ? items.map((i) => `<tr><td>${i.name}</td><td style="text-align:right">${i.qty || i.grams + 'g'}</td><td style="text-align:right">${formatVND(i.amount || 0)}</td></tr>`).join('')
-    : `<tr><td>${serviceName || 'Đơn thuốc Đông y'}</td><td style="text-align:right">1</td><td style="text-align:right">${formatVND(totalAmount)}</td></tr>`;
+    : `<tr><td>${serviceName || 'Đơn hàng tại quầy'}</td><td style="text-align:right">1</td><td style="text-align:right">${formatVND(totalAmount)}</td></tr>`;
 
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Hóa đơn ${shopName}</title>
   <style>body{font-family:Arial,sans-serif;width:76mm;margin:0 auto;padding:8px;color:#111;font-size:12px}
@@ -559,11 +575,11 @@ export function printReceiptWindow({ shopName, slogan, customerName, customerPho
     <hr/>
     <p style="text-align:left"><strong>Khách:</strong> ${customerName || 'Khách lẻ'} ${customerPhone ? `(${customerPhone})` : ''}</p>
     <p style="text-align:left"><strong>Ngày:</strong> ${new Date().toLocaleString('vi-VN')}</p>
-    <table><thead><tr><th style="text-align:left">Dịch vụ / Vị thuốc</th><th style="text-align:right">SL</th><th style="text-align:right">Tiền</th></tr></thead>
+    <table><thead><tr><th style="text-align:left">Sản phẩm / Dịch vụ</th><th style="text-align:right">SL</th><th style="text-align:right">Tiền</th></tr></thead>
     <tbody>${rowsHtml}</tbody></table>
     <div class="total">TỔNG CỘNG: ${formatVND(totalAmount)}</div>
     ${qrUrl ? `<div class="qr"><img src="${qrUrl}" alt="QR"/><div style="font-size:10.5px">${bankInfo || ''}<br/>ND: ${transferContent || ''}</div></div>` : ''}
-    <p style="margin-top:10px;font-size:11px">Cảm ơn quý khách &amp; chúc sức khỏe!</p>
+    <p style="margin-top:10px;font-size:11px">Cảm ơn quý khách &amp; hẹn gặp lại!</p>
     <div style="text-align:center;margin-top:10px"><button onclick="window.print()">In hóa đơn</button></div>
   </body></html>`);
   win.document.close();
@@ -580,7 +596,7 @@ export function printBatchShippingLabels(shipments = [], shopName = 'Quản lý 
       <div class="head"><strong>${shopName}</strong><span>${s.carrier || 'GHN'} • ${s.trackingCode || s.id}</span></div>
       <div class="row"><strong>Người nhận:</strong> ${s.customerName} — <strong>${s.customerPhone || ''}</strong></div>
       <div class="row"><strong>Địa chỉ:</strong> ${s.address || 'Nhận tại quầy'}</div>
-      <div class="row"><strong>Nội dung:</strong> ${s.itemsSummary || 'Thuốc thang Đông y'} (${s.weightGram || 500}g)</div>
+      <div class="row"><strong>Nội dung:</strong> ${s.itemsSummary || 'Đơn hàng tại quầy'} (${s.weightGram || 500}g)</div>
       <div class="cod">THU HỘ (COD): ${formatVND(s.codAmount || 0)}</div>
     </div>`).join('');
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>In hàng loạt phiếu gửi</title>
@@ -591,6 +607,44 @@ export function printBatchShippingLabels(shipments = [], shopName = 'Quản lý 
   @media print{.no-print{display:none}}</style></head>
   <body><div class="no-print" style="margin-bottom:10px"><button onclick="window.print()">In ${shipments.length} phiếu gửi hàng</button></div>
   <div class="grid">${cards}</div></body></html>`);
+  win.document.close();
+  setTimeout(() => win.print(), 300);
+  return true;
+}
+
+export function printHandoverManifest(shipments = [], shopName = 'Quản lý bán hàng thông minh') {
+  if (!shipments.length) return false;
+  const win = window.open('', '_blank', 'width=900,height=780');
+  if (!win) return false;
+  const totalCod = shipments.reduce((sum, s) => sum + (Number(s.codAmount) || 0), 0);
+  const rows = shipments.map((s, idx) => `
+    <tr>
+      <td style="text-align:center">${idx + 1}</td>
+      <td><strong>${s.trackingCode || s.id}</strong></td>
+      <td>${s.carrier || 'GHTK'}</td>
+      <td>${s.customerName || ''} (${s.customerPhone || ''})</td>
+      <td>${s.itemsSummary || ''}</td>
+      <td style="text-align:right">${formatVND(s.codAmount || 0)}</td>
+    </tr>`).join('');
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Phiếu bàn giao vận đơn</title>
+  <style>body{font-family:Arial,sans-serif;padding:18px;color:#111;font-size:12.5px}
+  h2,p{margin:3px 0}table{width:100%;border-collapse:collapse;margin:14px 0}
+  th,td{border:1px solid #444;padding:6px 8px}th{background:#f3f4f6}
+  .signs{display:flex;justify-content:space-between;margin-top:36px;padding:0 32px;text-align:center}
+  @media print{.no-print{display:none}}</style></head>
+  <body>
+    <div class="no-print" style="margin-bottom:12px"><button onclick="window.print()">In Phiếu bàn giao (${shipments.length} đơn)</button></div>
+    <h2>PHIẾU BÀN GIAO VẬN ĐƠN — ${shopName}</h2>
+    <p>Ngày lập: ${new Date().toLocaleString('vi-VN')} • Tổng số kiện: <strong>${shipments.length}</strong> • Tổng thu hộ COD: <strong>${formatVND(totalCod)}</strong></p>
+    <table>
+      <thead><tr><th>STT</th><th>Mã vận đơn</th><th>Hãng VC</th><th>Người nhận</th><th>Sản phẩm</th><th>COD</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="signs">
+      <div><strong>Đại diện Cửa hàng</strong><br/><em>(Ký &amp; ghi rõ họ tên)</em></div>
+      <div><strong>Nhân viên Giao nhận (Bưu tá)</strong><br/><em>(Ký &amp; ghi rõ họ tên)</em></div>
+    </div>
+  </body></html>`);
   win.document.close();
   setTimeout(() => win.print(), 300);
   return true;

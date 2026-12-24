@@ -30,6 +30,7 @@ import {
   Package,
   Palette,
   QrCode,
+  Search,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -94,17 +95,17 @@ import AiSupportBot from './components/AiSupportBot';
 import OmnichannelChatTab from './components/OmnichannelChatTab';
 
 const NAV_ITEMS = [
-  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'pos', label: 'Bán hàng (POS)', icon: Sparkles },
-  { id: 'bank', label: 'Tiền vào TK', icon: Building2 },
-  { id: 'supplies', label: 'Kho & Giá nhập', icon: Package },
-  { id: 'customers', label: 'Khách hàng', icon: Users },
-  { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare },
-  { id: 'shipping', label: 'Giao hàng COD', icon: Truck },
-  { id: 'erp', label: 'Quản trị Pro', icon: Briefcase },
-  { id: 'theme', label: 'Giao diện', icon: Palette },
-  { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText },
-  { id: 'settings', label: 'Cài đặt', icon: Settings },
+  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard, group: 'VẬN HÀNH CỐT LÕI' },
+  { id: 'pos', label: 'Bán hàng (POS)', icon: Sparkles, group: 'VẬN HÀNH CỐT LÕI' },
+  { id: 'bank', label: 'Tiền vào TK', icon: Building2, group: 'VẬN HÀNH CỐT LÕI' },
+  { id: 'supplies', label: 'Kho & Giá nhập', icon: Package, group: 'VẬN HÀNH CỐT LÕI' },
+  { id: 'shipping', label: 'Vận chuyển & COD', icon: Truck, group: 'VẬN HÀNH CỐT LÕI' },
+  { id: 'customers', label: 'Khách hàng (CRM)', icon: Users, group: 'KÊNH & CHĂM SÓC' },
+  { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare, group: 'KÊNH & CHĂM SÓC' },
+  { id: 'erp', label: 'Quản trị Pro', icon: Briefcase, group: 'KÊNH & CHĂM SÓC' },
+  { id: 'theme', label: 'Giao diện', icon: Palette, group: 'HỆ THỐNG' },
+  { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText, group: 'HỆ THỐNG' },
+  { id: 'settings', label: 'Cấu hình', icon: Settings, group: 'HỆ THỐNG' },
 ];
 
 function generateWebhookToken() {
@@ -245,6 +246,22 @@ export default function App() {
   );
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [offlineCount, setOfflineCount] = useState(0);
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState('');
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickSearchOpen((v) => !v);
+      }
+      if (e.key === 'Escape') {
+        setQuickSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const [activeTab, setActiveTab] = useState('overview');
   const [toast, setToast] = useState(null);
@@ -296,7 +313,7 @@ export default function App() {
   const visibleNavItems = isSuperAdmin && !activeStaff
     ? [
         ...baseNav.slice(0, -1),
-        { id: 'superadmin', label: 'Siêu quản trị', icon: Crown },
+        { id: 'superadmin', label: 'Siêu quản trị', icon: Crown, group: 'HỆ THỐNG' },
         baseNav[baseNav.length - 1],
       ]
     : baseNav;
@@ -1113,6 +1130,39 @@ export default function App() {
       setTransfers((prev) => [...created.reverse(), ...prev]);
     }
     showToast(`Đã cộng ${items.length} giao dịch từ tin nhắn vào Tiền vào TK!`);
+  };
+
+  const handleRefundTransfer = async (item) => {
+    const u = await ensureSignedIn();
+    if (!u || !item) return;
+    const refundAmount = -Math.abs(Number(item.amount) || 0);
+    if (refundAmount === 0) return;
+    const payload = {
+      amount: refundAmount,
+      customerName: item.customerName || 'Khách trả hàng',
+      customerPhone: item.customerPhone || '',
+      senderBank: item.senderBank || '',
+      serviceName: `Hoàn trả: ${item.serviceName || 'Đơn hàng'}`,
+      transferContent: `REFUND ${item.id || ''}`.trim(),
+      source: 'refund',
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      if (!isFirebaseConfigured) {
+        if (u.uid !== 'demo-local') {
+          const r = await localApi('/api/local/transfers', 'POST', payload);
+          setTransfers((prev) => [{ id: r.id, ...payload }, ...prev]);
+        } else {
+          setTransfers((prev) => [{ id: `ref_${Date.now()}`, ...payload }, ...prev]);
+        }
+        showToast(`Đã ghi nhận Trả hàng / Hoàn tiền ${formatVND(Math.abs(refundAmount))}`);
+        return;
+      }
+      await addDoc(collection(db, 'transfers'), { ...payload, ownerId: u.uid });
+      showToast(`Đã ghi nhận Trả hàng / Hoàn tiền ${formatVND(Math.abs(refundAmount))}`);
+    } catch (err) {
+      showToast(err?.message || 'Không ghi nhận được hoàn tiền');
+    }
   };
 
   const handleDeleteTransfer = async (id) => {
@@ -2480,17 +2530,28 @@ export default function App() {
         </div>
 
         <nav className="nav-list">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
+          {['VẬN HÀNH CỐT LÕI', 'KÊNH & CHĂM SÓC', 'HỆ THỐNG'].map((grp) => {
+            const grpItems = visibleNavItems.filter((it) => (it.group || 'HỆ THỐNG') === grp);
+            if (grpItems.length === 0) return null;
             return (
-              <button
-                key={item.id}
-                className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-                onClick={() => setActiveTab(item.id)}
-              >
-                <Icon size={18} />
-                <span>{item.label}</span>
-              </button>
+              <div key={grp} style={{ marginBottom: 6 }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '0.06em', padding: '6px 10px 3px' }}>
+                  {grp}
+                </div>
+                {grpItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+                      onClick={() => setActiveTab(item.id)}
+                    >
+                      <Icon size={17} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>
@@ -2554,6 +2615,35 @@ export default function App() {
 
       {/* Main Workspace */}
       <main className="main-content">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => { setQuickSearchQuery(''); setQuickSearchOpen(true); }}
+            style={{
+              flex: '1 1 260px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '9px 14px',
+              borderRadius: 12,
+              border: '1px solid var(--border-hairline)',
+              background: '#fff',
+              color: 'var(--text-muted)',
+              fontSize: 13,
+              cursor: 'pointer',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Search size={15} color="var(--brand-primary)" />
+              Tìm nhanh đơn hàng, sản phẩm, khách hàng, vận đơn...
+            </span>
+            <kbd style={{ fontSize: 11, padding: '2px 6px', borderRadius: 6, background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', color: 'var(--text-secondary)' }}>
+              Ctrl + K
+            </kbd>
+          </button>
+        </div>
         {mirrorRestoreAvailable && (
           <div
             className="card"
@@ -2742,6 +2832,7 @@ export default function App() {
             expenses={expenses}
             onEditTransfer={openEditTransfer}
             onDeleteTransfer={handleDeleteTransfer}
+            onRefundTransfer={handleRefundTransfer}
             onOpenQuickTransfer={openNewTransfer}
             onTestWebhook={handleTestWebhook}
             onRequestConfirm={setConfirmDialog}
@@ -3610,6 +3701,83 @@ export default function App() {
       />
 
       <AiSupportBot activeTab={activeTab} onNavigateTab={setActiveTab} isStaffShift={Boolean(activeStaff)} />
+
+      {/* Global Quick Search Modal (Ctrl + K) */}
+      {quickSearchOpen && (
+        <div className="modal-backdrop" onClick={() => setQuickSearchOpen(false)} style={{ alignItems: 'flex-start', paddingTop: 64 }}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560, padding: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingBottom: 10, borderBottom: '1px solid var(--border-hairline)', marginBottom: 10 }}>
+              <Search size={18} color="var(--brand-primary)" />
+              <input
+                autoFocus
+                className="form-input"
+                style={{ border: 'none', padding: '4px 6px', boxShadow: 'none', flex: 1 }}
+                placeholder="Gõ tên sản phẩm, SĐT khách, mã vận đơn hoặc tên mục..."
+                value={quickSearchQuery}
+                onChange={(e) => setQuickSearchQuery(e.target.value)}
+              />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuickSearchOpen(false)}>
+                <X size={17} />
+              </button>
+            </div>
+            <div style={{ maxHeight: '55vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {(() => {
+                const q = quickSearchQuery.trim().toLowerCase();
+                const results = [];
+                for (const nav of visibleNavItems) {
+                  if (!q || nav.label.toLowerCase().includes(q)) {
+                    results.push({ type: 'Mục chức năng', title: nav.label, sub: 'Mở nhanh', tab: nav.id });
+                  }
+                }
+                if (q) {
+                  for (const s of services.filter((x) => `${x.name}`.toLowerCase().includes(q)).slice(0, 4)) {
+                    results.push({ type: 'Sản phẩm', title: s.name, sub: formatVND(s.price), tab: 'pos' });
+                  }
+                  for (const c of customers.filter((x) => `${x.name} ${x.phone}`.toLowerCase().includes(q)).slice(0, 4)) {
+                    results.push({ type: 'Khách hàng', title: `${c.name} (${c.phone || ''})`, sub: `${c.points || 0} điểm`, tab: 'customers' });
+                  }
+                  for (const sh of shipments.filter((x) => `${x.trackingCode} ${x.customerName} ${x.customerPhone}`.toLowerCase().includes(q)).slice(0, 4)) {
+                    results.push({ type: 'Vận đơn', title: `${sh.trackingCode} • ${sh.customerName}`, sub: `${sh.carrier} • COD ${formatVND(sh.codAmount)}`, tab: 'shipping' });
+                  }
+                  for (const t of transfers.filter((x) => `${x.customerName} ${x.serviceName}`.toLowerCase().includes(q)).slice(0, 4)) {
+                    results.push({ type: 'Giao dịch / Đơn', title: `${t.customerName || 'Khách'} — ${t.serviceName}`, sub: formatVND(t.amount), tab: 'bank' });
+                  }
+                }
+                if (results.length === 0) {
+                  return <div style={{ padding: 20, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>Không tìm thấy kết quả phù hợp.</div>;
+                }
+                return results.slice(0, 14).map((r, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(r.tab);
+                      setQuickSearchOpen(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '9px 12px',
+                      borderRadius: 10,
+                      border: '1px solid var(--border-hairline)',
+                      background: '#fff',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>{r.title}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{r.type}</div>
+                    </div>
+                    <span className="badge badge-neutral">{r.sub}</span>
+                  </button>
+                ));
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="toast">
