@@ -7,6 +7,8 @@ import {
   Clock,
   CornerUpLeft,
   ExternalLink,
+  Eye,
+  EyeOff,
   Link2,
   PackageCheck,
   Plus,
@@ -58,6 +60,14 @@ const CARRIER_CATALOG = [
     badge: 'Khuyên dùng • Không cần hợp đồng riêng',
     desc: 'Một bước kích hoạt, đẩy đơn ngay qua GHN, GHTK, J&T, SPX, BEST, VTP kèm đối soát COD thẳng về ngân hàng.',
     portal: '',
+    loginFields: [
+      { key: 'expressShopName', label: 'Tên cửa hàng / Người gửi *', placeholder: 'VD: Cửa hàng Minh Tâm', required: true },
+      { key: 'expressPhone', label: 'Số điện thoại kho lấy hàng *', placeholder: '0986660679', required: true },
+      { key: 'expressAddress', label: 'Địa chỉ lấy hàng *', placeholder: 'Số nhà, Đường, Quận, Tỉnh/TP', required: true },
+      { key: 'expressBankName', label: 'Ngân hàng nhận tiền đối soát COD *', placeholder: 'VD: Vietcombank / MB Bank / ACB', required: true },
+      { key: 'expressBankAccount', label: 'Số tài khoản & Chủ TK đối soát COD *', placeholder: 'VD: 9866606791 - NGUYEN VAN A', required: true },
+      { key: 'expressEmail', label: 'Email nhận bảng kê đối soát', placeholder: 'shop@gmail.com' },
+    ],
     fields: [
       { key: 'expressBankAccount', label: 'Số tài khoản nhận tiền đối soát COD *', placeholder: 'VD: 9866606791 (VCB)' },
       { key: 'expressEmail', label: 'Email nhận bảng kê đối soát', placeholder: 'shop@gmail.com' },
@@ -71,6 +81,10 @@ const CARRIER_CATALOG = [
     badge: 'Đẩy đơn & Báo cước thật',
     desc: 'Giao nhanh liên tỉnh, phủ sóng 63 tỉnh thành, thu hộ COD linh hoạt.',
     portal: 'https://khachhang.giaohangtietkiem.vn',
+    loginFields: [
+      { key: 'ghtkUsername', label: 'Email / SĐT đăng nhập GHTK *', placeholder: 'shop@gmail.com hoặc 098...', required: true },
+      { key: 'ghtkPassInput', label: 'Mật khẩu tài khoản GHTK *', placeholder: 'Nhập mật khẩu GHTK', type: 'password', ephemeral: true },
+    ],
     fields: [
       { key: 'ghtkToken', label: 'API Token GHTK *', placeholder: 'Dán Token từ khachhang.giaohangtietkiem.vn' },
     ],
@@ -83,8 +97,13 @@ const CARRIER_CATALOG = [
     badge: 'Đẩy đơn & Báo cước thật',
     desc: 'Lấy hàng nhanh nội thành, đồng bộ trạng thái hoàn hàng tức thì.',
     portal: 'https://khachhang.ghn.vn',
+    loginFields: [
+      { key: 'ghnUsername', label: 'SĐT / Email đăng nhập GHN *', placeholder: '098... hoặc shop@gmail.com', required: true },
+      { key: 'ghnPassInput', label: 'Mật khẩu tài khoản GHN *', placeholder: 'Nhập mật khẩu GHN', type: 'password', ephemeral: true },
+      { key: 'ghnShopId', label: 'Shop ID GHN (nếu có)', placeholder: 'VD: 123456' },
+    ],
     fields: [
-      { key: 'ghnToken', label: 'API Token GHN *', placeholder: 'Token từ khachhang.ghn.vn' },
+      { key: 'ghnToken', label: 'Mã Token tài khoản GHN *', placeholder: 'Dán Token từ khachhang.ghn.vn' },
       { key: 'ghnShopId', label: 'Shop ID GHN *', placeholder: 'VD: 123456' },
     ],
   },
@@ -94,8 +113,12 @@ const CARRIER_CATALOG = [
     short: 'VTP',
     color: '#E11D48',
     badge: 'Đẩy đơn & Báo cước thật',
-    desc: 'Mạng lưới bưu cục sâu rộng tới từng xã/huyện toàn quốc.',
+    desc: 'Mạng lưới bưu cục sâu rộng tới từng xã/huyện toàn quốc (Hỗ trợ đăng nhập thật bằng Email & Mật khẩu).',
     portal: 'https://partner.viettelpost.vn',
+    loginFields: [
+      { key: 'vtpUsername', label: 'Email / SĐT đăng nhập Viettel Post *', placeholder: 'email@domain.com', required: true },
+      { key: 'vtpPassInput', label: 'Mật khẩu Viettel Post *', placeholder: 'Tự động lấy Token thật từ Viettel Post', type: 'password', ephemeral: true, required: true },
+    ],
     fields: [
       { key: 'vtpToken', label: 'API Token Viettel Post *', placeholder: 'Token từ partner.viettelpost.vn' },
       { key: 'vtpGroupAddressId', label: 'GroupAddress ID (Mã kho VTP)', placeholder: 'Mã kho gửi hàng' },
@@ -109,6 +132,10 @@ const CARRIER_CATALOG = [
     badge: 'Đẩy đơn & Báo cước thật',
     desc: 'Chuyển phát nhanh thương mại điện tử, giao 365 ngày.',
     portal: 'https://jtexpress.vn',
+    loginFields: [
+      { key: 'jtCustomerId', label: 'Mã khách hàng / SĐT J&T *', placeholder: 'VD: 098... hoặc Mã KH J&T', required: true },
+      { key: 'jtPassInput', label: 'Mật khẩu tài khoản J&T *', placeholder: 'Nhập mật khẩu VIP/Partner J&T', type: 'password', ephemeral: true },
+    ],
     fields: [
       { key: 'jtCustomerId', label: 'Customer ID (Mã KH J&T) *', placeholder: 'Mã khách hàng J&T' },
       { key: 'jtKey', label: 'API Key ký MD5 *', placeholder: 'Private Key từ CSKH J&T' },
@@ -122,8 +149,13 @@ const CARRIER_CATALOG = [
     badge: 'TMĐT • Giá cước tốt',
     desc: 'Tối ưu cước đơn hàng Shopee, TikTok & đơn bán lẻ toàn quốc.',
     portal: 'https://spx.vn',
+    loginFields: [
+      { key: 'spxUsername', label: 'Tài khoản / Email Shop SPX *', placeholder: 'shop@gmail.com', required: true },
+      { key: 'spxPassInput', label: 'Mật khẩu SPX *', placeholder: 'Nhập mật khẩu tài khoản SPX', type: 'password', ephemeral: true },
+    ],
     fields: [
-      { key: 'spxToken', label: 'API Token / Mã đối tác SPX *', placeholder: 'Nhập mã liên kết SPX Express' },
+      { key: 'spxToken', label: 'Mã khách hàng (User ID) *', placeholder: 'Nhập User ID SPX' },
+      { key: 'spxSecret', label: 'Mã khóa (Secret Key) *', placeholder: 'Nhập Secret Key SPX' },
     ],
   },
   {
@@ -134,6 +166,10 @@ const CARRIER_CATALOG = [
     badge: 'Cước tiết kiệm',
     desc: 'Chi phí vận chuyển cạnh tranh cho đơn hàng nặng & liên tỉnh.',
     portal: 'https://best-inc.vn',
+    loginFields: [
+      { key: 'bestUsername', label: 'Tên đăng nhập BEST Express *', placeholder: 'Nhập tên đăng nhập BEST', required: true },
+      { key: 'bestPassInput', label: 'Mật khẩu *', placeholder: 'Nhập mật khẩu BEST', type: 'password', ephemeral: true, required: true },
+    ],
     fields: [
       { key: 'bestToken', label: 'Partner Key BEST Express *', placeholder: 'Nhập Partner Key BEST' },
     ],
@@ -146,6 +182,12 @@ const CARRIER_CATALOG = [
     badge: 'Phủ 100% xã phường',
     desc: 'Giao hàng ổn định tới vùng sâu vùng xa, hải đảo.',
     portal: 'https://my.vnpost.vn',
+    loginFields: [
+      { key: 'vnpostUsername', label: 'Tên đăng nhập *', placeholder: 'Tên đăng nhập My VNPost', required: true },
+      { key: 'vnpostPassInput', label: 'Mật khẩu *', placeholder: 'Mật khẩu tài khoản VNPost', type: 'password', ephemeral: true, required: true },
+      { key: 'vnpostToken', label: 'Mã khách hàng (CRM Code) *', placeholder: 'VD: C000123456', required: true },
+      { key: 'vnpostContract', label: 'Mã hợp đồng (nếu có)', placeholder: 'VD: HĐ-2026/VNP' },
+    ],
     fields: [
       { key: 'vnpostToken', label: 'Mã kết nối / Customer Code VNPost *', placeholder: 'Nhập mã kết nối VNPost' },
     ],
@@ -158,6 +200,12 @@ const CARRIER_CATALOG = [
     badge: 'Hỏa tốc 1–2 giờ',
     desc: 'Giao siêu tốc nội thành bằng xe máy & xe tải nhỏ.',
     portal: 'https://ahamove.com',
+    loginFields: [
+      { key: 'ahamoveName', label: 'Họ và tên *', placeholder: 'Nguyễn Văn A', required: true },
+      { key: 'ahamovePhone', label: 'Số điện thoại *', placeholder: '0986660679', required: true },
+      { key: 'ahamoveEmail', label: 'Email *', placeholder: 'shop@gmail.com', required: true },
+      { key: 'ahamoveAddress', label: 'Địa chỉ lấy hàng *', placeholder: 'Số nhà, đường, quận/huyện', required: true },
+    ],
     fields: [
       { key: 'ahamoveToken', label: 'API Key Ahamove *', placeholder: 'Nhập API Key Ahamove' },
     ],
@@ -170,6 +218,11 @@ const CARRIER_CATALOG = [
     badge: 'Hỏa tốc 30–60 phút',
     desc: 'Đặt tài xế Grab giao ngay nội thành trong 30–60 phút.',
     portal: 'https://express.grab.com',
+    loginFields: [
+      { key: 'grabName', label: 'Họ và tên chủ shop *', placeholder: 'Nguyễn Văn A', required: true },
+      { key: 'grabEmail', label: 'Email tài khoản Grab *', placeholder: 'shop@gmail.com', required: true },
+      { key: 'grabPhone', label: 'Số điện thoại *', placeholder: '0986660679', required: true },
+    ],
     fields: [
       { key: 'grabToken', label: 'Client ID / API Token GrabExpress *', placeholder: 'Nhập mã kết nối GrabExpress' },
     ],
@@ -182,6 +235,10 @@ const CARRIER_CATALOG = [
     badge: 'Giao nhanh xe điện',
     desc: 'Giao hàng nội thành bằng xe máy/ô tô điện Xanh SM chuẩn 5 sao.',
     portal: 'https://xanhsm.com',
+    loginFields: [
+      { key: 'greensmPhone', label: 'SĐT / Email tài khoản Xanh SM *', placeholder: '0986660679', required: true },
+      { key: 'greensmPassInput', label: 'Mật khẩu tài khoản *', placeholder: 'Nhập mật khẩu Xanh SM', type: 'password', ephemeral: true },
+    ],
     fields: [
       { key: 'greensmToken', label: 'API Key Xanh SM *', placeholder: 'Nhập API Key Xanh SM' },
     ],
@@ -205,6 +262,11 @@ export default function ShippingTab({
   const [modalOpen, setModalOpen] = useState(false);
   const [previewBatchOpen, setPreviewBatchOpen] = useState(false);
   const [drawerCarrier, setDrawerCarrier] = useState(null); // carrier object from CARRIER_CATALOG
+  const [drawerMode, setDrawerMode] = useState('login'); // 'login' | 'token'
+  const [drawerConsent, setDrawerConsent] = useState(true);
+  const [drawerShowPw, setDrawerShowPw] = useState(false);
+  const [drawerMsg, setDrawerMsg] = useState('');
+  const [drawerSaving, setDrawerSaving] = useState(false);
   const [liveQuotes, setLiveQuotes] = useState([]);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [quoteMsg, setQuoteMsg] = useState('');
@@ -262,7 +324,10 @@ export default function ShippingTab({
   const isCarrierConnected = (carrierId) => {
     const cat = CARRIER_CATALOG.find((c) => c.id === carrierId);
     if (!cat) return false;
-    return Boolean(carrierTokens[cat.fields[0].key]);
+    const allKeys = [...(cat.loginFields || []), ...(cat.fields || [])]
+      .filter((f) => !f.ephemeral)
+      .map((f) => f.key);
+    return allKeys.some((k) => Boolean(carrierTokens[k]));
   };
 
   const connectedCount = useMemo(
@@ -346,8 +411,43 @@ export default function ShippingTab({
 
   const handleSaveDrawerCarrier = async (e) => {
     e.preventDefault();
-    await onSaveSettings?.({ carrierTokens: { ...carrierTokens, ...tokenForm } });
-    setDrawerCarrier(null);
+    if (!drawerCarrier || !drawerConsent) return;
+    setDrawerMsg('');
+    setDrawerSaving(true);
+    try {
+      const nextTokens = { ...carrierTokens, ...tokenForm };
+      const passField = (drawerCarrier.loginFields || []).find((f) => f.ephemeral);
+      const userField = (drawerCarrier.loginFields || []).find((f) => !f.ephemeral);
+      const rawUser = userField ? String(nextTokens[userField.key] || '').trim() : '';
+      const rawPass = passField ? String(nextTokens[passField.key] || '').trim() : '';
+      if (drawerMode === 'login' && passField && rawPass) {
+        const res = await fetch('/api/shipping/carrier-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            carrier: drawerCarrier.id,
+            username: rawUser,
+            password: rawPass,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setDrawerMsg(data?.error || 'Đăng nhập tài khoản hãng vận chuyển không thành công.');
+          return;
+        }
+        if (data.tokenField && data.tokenValue) {
+          nextTokens[data.tokenField] = data.tokenValue;
+        }
+      }
+      // Never persist ephemeral password strings in shop settings
+      for (const f of drawerCarrier.loginFields || []) {
+        if (f.ephemeral) delete nextTokens[f.key];
+      }
+      await onSaveSettings?.({ carrierTokens: nextTokens });
+      setDrawerCarrier(null);
+    } finally {
+      setDrawerSaving(false);
+    }
   };
 
   const handleSaveRules = async (e) => {
@@ -734,6 +834,10 @@ export default function ShippingTab({
                   style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                   onClick={() => {
                     setTokenForm({ ...carrierTokens });
+                    setDrawerMode('login');
+                    setDrawerConsent(true);
+                    setDrawerShowPw(false);
+                    setDrawerMsg('');
                     setDrawerCarrier(aggCarrier);
                   }}
                 >
@@ -810,6 +914,10 @@ export default function ShippingTab({
                         style={{ whiteSpace: 'nowrap', flexShrink: 0, minWidth: 108 }}
                         onClick={() => {
                           setTokenForm({ ...carrierTokens });
+                          setDrawerMode('login');
+                          setDrawerConsent(true);
+                          setDrawerShowPw(false);
+                          setDrawerMsg('');
                           setDrawerCarrier(c);
                         }}
                       >
@@ -1139,7 +1247,7 @@ export default function ShippingTab({
             className="modal"
             onClick={(e) => e.stopPropagation()}
             style={{
-              maxWidth: 440,
+              maxWidth: 460,
               width: '100%',
               height: '100dvh',
               maxHeight: '100dvh',
@@ -1149,34 +1257,102 @@ export default function ShippingTab({
               justifyContent: 'space-between',
             }}
           >
-            <div>
+            <div style={{ overflowY: 'auto', paddingRight: 2 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 10, borderBottom: '1px solid var(--border-hairline)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ padding: '6px 10px', borderRadius: 8, background: drawerCarrier.color, color: '#fff', fontWeight: 800, fontSize: 12 }}>
-                    {drawerCarrier.short}
-                  </span>
-                  <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700 }}>Kết nối {drawerCarrier.name}</h3>
+                  <CarrierLogo carrierId={drawerCarrier.id} />
                 </div>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDrawerCarrier(null)}>
                   <X size={18} />
                 </button>
               </div>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 14, lineHeight: 1.45 }}>
+              <h3 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700 }}>Kết nối {drawerCarrier.name}</h3>
+              <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '0 0 12px', lineHeight: 1.45 }}>
                 {drawerCarrier.desc}
               </p>
 
+              {/* Sapo-style Login vs API Token tab switch */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 14, background: 'var(--bg-subtle)', padding: 4, borderRadius: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => { setDrawerMode('login'); setDrawerMsg(''); }}
+                  style={{
+                    flex: 1,
+                    padding: '7px 10px',
+                    borderRadius: 8,
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    cursor: 'pointer',
+                    background: drawerMode === 'login' ? '#FFFFFF' : 'transparent',
+                    color: drawerMode === 'login' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                    boxShadow: drawerMode === 'login' ? 'var(--shadow-xs)' : 'none',
+                  }}
+                >
+                  Đăng nhập tài khoản (Nhập tay)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setDrawerMode('token'); setDrawerMsg(''); }}
+                  style={{
+                    flex: 1,
+                    padding: '7px 10px',
+                    borderRadius: 8,
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    cursor: 'pointer',
+                    background: drawerMode === 'token' ? '#FFFFFF' : 'transparent',
+                    color: drawerMode === 'token' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                    boxShadow: drawerMode === 'token' ? 'var(--shadow-xs)' : 'none',
+                  }}
+                >
+                  Kết nối bằng API Token
+                </button>
+              </div>
+
+              {drawerMsg && (
+                <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12.5, fontWeight: 600, marginBottom: 12 }}>
+                  {drawerMsg}
+                </div>
+              )}
+
               <form id="carrier-drawer-form" onSubmit={handleSaveDrawerCarrier}>
-                {drawerCarrier.fields.map((f) => (
-                  <div key={f.key} className="form-group">
-                    <label className="form-label">{f.label}</label>
-                    <input
-                      className="form-input"
-                      placeholder={f.placeholder}
-                      value={tokenForm[f.key] || ''}
-                      onChange={(e) => setTokenForm({ ...tokenForm, [f.key]: e.target.value })}
-                    />
-                  </div>
-                ))}
+                {(drawerMode === 'login' ? (drawerCarrier.loginFields || drawerCarrier.fields) : drawerCarrier.fields).map((f) => {
+                  const isPw = f.type === 'password';
+                  return (
+                    <div key={f.key} className="form-group">
+                      <label className="form-label">{f.label}</label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          type={isPw && !drawerShowPw ? 'password' : 'text'}
+                          required={Boolean(f.required)}
+                          className="form-input"
+                          style={isPw ? { paddingRight: 38 } : undefined}
+                          placeholder={f.placeholder}
+                          value={tokenForm[f.key] || ''}
+                          onChange={(e) => setTokenForm({ ...tokenForm, [f.key]: e.target.value })}
+                        />
+                        {isPw && (
+                          <button
+                            type="button"
+                            onClick={() => setDrawerShowPw((v) => !v)}
+                            style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4 }}
+                            title={drawerShowPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          >
+                            {drawerShowPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12, cursor: 'pointer' }}>
+                  <input type="checkbox" checked={drawerConsent} onChange={(e) => setDrawerConsent(e.target.checked)} style={{ marginTop: 2 }} />
+                  <span>Tôi đã đọc và đồng ý chia sẻ thông tin đơn hàng giữa cửa hàng và <strong>{drawerCarrier.name}</strong> để đẩy đơn &amp; đối soát COD.</span>
+                </label>
+
                 {drawerCarrier.portal && (
                   <a
                     href={drawerCarrier.portal}
@@ -1184,7 +1360,7 @@ export default function ShippingTab({
                     rel="noopener noreferrer"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12.5, color: 'var(--brand-primary)', fontWeight: 600, marginBottom: 14 }}
                   >
-                    <ExternalLink size={13} /> Mở trang lấy Token {drawerCarrier.short}
+                    <ExternalLink size={13} /> Chưa có tài khoản? Mở trang {drawerCarrier.short}
                   </a>
                 )}
               </form>
@@ -1192,10 +1368,10 @@ export default function ShippingTab({
 
             <div style={{ display: 'flex', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border-hairline)' }}>
               <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setDrawerCarrier(null)}>
-                Hủy
+                Quay lại
               </button>
-              <button type="submit" form="carrier-drawer-form" className="btn btn-primary" style={{ flex: 1 }}>
-                Lưu kết nối {drawerCarrier.short}
+              <button type="submit" form="carrier-drawer-form" className="btn btn-primary" style={{ flex: 1 }} disabled={!drawerConsent || drawerSaving}>
+                {drawerSaving ? 'Đang đăng nhập...' : `Kết nối ${drawerCarrier.short}`}
               </button>
             </div>
           </div>

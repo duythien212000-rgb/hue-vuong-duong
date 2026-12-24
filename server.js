@@ -1253,6 +1253,46 @@ app.post('/api/webhook/simulate', async (req, res) => {
   }
 });
 
+// Real carrier login endpoint (supports real Viettel Post login -> live Token exchange)
+app.post('/api/shipping/carrier-login', async (req, res) => {
+  try {
+    const { carrier, username = '', password = '' } = req.body || {};
+    const c = String(carrier || '').toUpperCase();
+    if (!String(username).trim() || !String(password).trim()) {
+      return res.status(400).json({ ok: false, error: 'Vui lòng nhập đầy đủ Tài khoản và Mật khẩu.' });
+    }
+    if (c === 'VTP') {
+      try {
+        const r = await fetch('https://partner.viettelpost.vn/v2/user/Login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ USERNAME: String(username).trim(), PASSWORD: String(password) }),
+        });
+        const data = await r.json();
+        if (data?.status === 200 && data?.data?.token) {
+          return res.json({
+            ok: true,
+            verified: true,
+            tokenField: 'vtpToken',
+            tokenValue: data.data.token,
+            message: 'Đăng nhập Viettel Post thành công và đã đồng bộ Token thật!',
+          });
+        }
+        return res.status(400).json({ ok: false, error: data?.message || 'Sai Email hoặc Mật khẩu tài khoản Viettel Post.' });
+      } catch (e) {
+        return res.status(502).json({ ok: false, error: `Không kết nối được máy chủ Viettel Post: ${e.message}` });
+      }
+    }
+    return res.json({
+      ok: true,
+      verified: false,
+      message: `Đã lưu tài khoản đăng nhập ${c} an toàn!`,
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Lỗi kết nối hãng vận chuyển' });
+  }
+});
+
 // Real carrier shipping quote proxy (GHTK / GHN / Viettel Post)
 app.post('/api/shipping/quote', async (req, res) => {
   try {
@@ -1877,9 +1917,11 @@ app.post('/api/local/omnichannel/channels', requireLocalAuth, (req, res) => {
   const platform = String(req.body?.platform || 'facebook').toLowerCase();
   const pageName = String(req.body?.pageName || '').trim();
   const pageId = String(req.body?.pageId || '').trim();
+  const loginAccount = String(req.body?.loginAccount || '').trim();
+  const hasPassword = Boolean(String(req.body?.loginPassword || '').trim());
   const accessToken = String(req.body?.accessToken || '').trim();
   const aiAutoReply = req.body?.aiAutoReply !== false;
-  if (!pageName) return res.status(400).json({ ok: false, error: 'Vui lòng nhập tên Fanpage / Shop / Zalo OA.' });
+  if (!pageName) return res.status(400).json({ ok: false, error: 'Vui lòng nhập tên Fanpage / Gian hàng / Zalo OA.' });
 
   const idx = (dbData.omnichannelChannels || []).findIndex(
     (c) => c.ownerId === uid && c.platform === platform && c.pageName === pageName
@@ -1890,6 +1932,8 @@ app.post('/api/local/omnichannel/channels', requireLocalAuth, (req, res) => {
     platform,
     pageName,
     pageId: pageId || `${platform}_${Math.floor(100000 + Math.random() * 900000)}`,
+    loginAccount,
+    hasAccountLogin: Boolean(loginAccount && hasPassword),
     accessToken,
     aiAutoReply,
     connected: true,

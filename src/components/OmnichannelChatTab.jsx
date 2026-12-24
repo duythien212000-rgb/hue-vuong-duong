@@ -3,6 +3,9 @@ import {
   Bot,
   CheckCircle2,
   Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
   Link2,
   MessageSquare,
   Plus,
@@ -19,13 +22,13 @@ import { localApi } from '../firebase';
 import BrandIcon from './BrandIcon';
 
 const PLATFORM_META = {
-  facebook: { label: 'Facebook', color: '#1877F2', bg: '#EFF6FF' },
-  zalo: { label: 'Zalo OA', color: '#0068FF', bg: '#EFF6FF' },
-  shopee: { label: 'Shopee', color: '#EE4D2D', bg: '#FFF7ED' },
-  tiktok: { label: 'TikTok Shop', color: '#111827', bg: '#F8FAFC' },
-  lazada: { label: 'Lazada', color: '#0F146D', bg: '#EEF2FF' },
-  tiki: { label: 'Tiki', color: '#1A94FF', bg: '#EFF6FF' },
-  instagram: { label: 'Instagram', color: '#E1306C', bg: '#FDF2F8' },
+  facebook: { label: 'Facebook', color: '#1877F2', bg: '#EFF6FF', signupUrl: 'https://business.facebook.com', userPlaceholder: 'Email / SĐT đăng nhập Facebook' },
+  zalo: { label: 'Zalo OA', color: '#0068FF', bg: '#EFF6FF', signupUrl: 'https://oa.zalo.me', userPlaceholder: 'SĐT tài khoản quản trị Zalo OA' },
+  shopee: { label: 'Shopee', color: '#EE4D2D', bg: '#FFF7ED', signupUrl: 'https://banhang.shopee.vn', userPlaceholder: 'Tên đăng nhập / SĐT Kênh Người Bán Shopee' },
+  tiktok: { label: 'TikTok Shop', color: '#111827', bg: '#F8FAFC', signupUrl: 'https://seller-vn.tiktok.com', userPlaceholder: 'Email / SĐT Seller Center TikTok Shop' },
+  lazada: { label: 'Lazada', color: '#0F146D', bg: '#EEF2FF', signupUrl: 'https://sellercenter.lazada.vn', userPlaceholder: 'Email / SĐT Lazada Seller Center' },
+  tiki: { label: 'Tiki', color: '#1A94FF', bg: '#EFF6FF', signupUrl: 'https://sellercenter.tiki.vn', userPlaceholder: 'Email quản trị Tiki Seller Center' },
+  instagram: { label: 'Instagram', color: '#E1306C', bg: '#FDF2F8', signupUrl: 'https://www.instagram.com', userPlaceholder: 'Tên tài khoản (@username) / Email IG' },
 };
 
 function PlatformBadgeIcon({ platform, size = 20 }) {
@@ -50,12 +53,16 @@ export default function OmnichannelChatTab({
   const [aiSuggesting, setAiSuggesting] = useState(false);
   const [showConnectModal, setShowConnectModal] = useState(false);
   const [connectStep, setConnectStep] = useState('pick'); // 'pick' | 'confirm'
+  const [connectTab, setConnectTab] = useState('manual'); // 'manual' | 'oauth'
+  const [showPass, setShowPass] = useState(false);
   const [consentChecked, setConsentChecked] = useState(true);
   const [oauthProviders, setOauthProviders] = useState({});
   const [oauthLoading, setOauthLoading] = useState(false);
   const [connectForm, setConnectForm] = useState({
     platform: 'facebook',
     pageName: '',
+    loginAccount: '',
+    loginPassword: '',
     pageId: '',
     accessToken: '',
     aiAutoReply: true,
@@ -140,6 +147,8 @@ export default function OmnichannelChatTab({
   const openOneClickConnect = (platformId = null) => {
     if (platformId) {
       setConnectForm((prev) => ({ ...prev, platform: platformId, pageName: prev.pageName || '' }));
+      setConnectTab(oauthProviders[platformId] ? 'oauth' : 'manual');
+      setShowPass(false);
       setConnectStep('confirm');
     } else {
       setConnectStep('pick');
@@ -214,8 +223,8 @@ export default function OmnichannelChatTab({
       if (res?.ok && res.channel) {
         setChannels((prev) => [...prev.filter((c) => c.id !== res.channel.id), res.channel]);
         setShowConnectModal(false);
-        setConnectForm({ platform: 'facebook', pageName: '', pageId: '', accessToken: '', aiAutoReply: true });
-        onShowToast?.(`Đã kết nối ${res.channel.pageName}!`);
+        setConnectForm({ platform: 'facebook', pageName: '', loginAccount: '', loginPassword: '', pageId: '', accessToken: '', aiAutoReply: true });
+        onShowToast?.(`Đã đăng nhập & kết nối ${res.channel.pageName}!`);
       }
     } catch (err) {
       onShowToast?.(err?.message || 'Lỗi kết nối kênh');
@@ -651,26 +660,71 @@ export default function OmnichannelChatTab({
               ) : (
                 <form onSubmit={handleConnectChannel}>
                   {/* Sapo visual lockup [App] <-> [Platform] */}
-                  <div style={{ textAlign: 'center', padding: '12px 0 14px' }}>
+                  <div style={{ textAlign: 'center', padding: '8px 0 12px' }}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
-                      <BrandIcon brand="pos" size={44} />
+                      <BrandIcon brand="pos" size={42} />
                       <Link2 size={20} color="#64748B" />
-                      <BrandIcon brand={pf} size={44} />
+                      <BrandIcon brand={pf} size={42} />
                     </div>
-                    <h4 style={{ margin: '12px 0 6px', fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+                    <h4 style={{ margin: '10px 0 4px', fontSize: 17.5, fontWeight: 800, color: 'var(--text-primary)' }}>
                       Kết nối trực tiếp với {pm.label}
                     </h4>
-                    <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                      Đồng bộ tin nhắn, bình luận, danh mục sản phẩm &amp; lên đơn hàng {pm.label} ngay trong 1 màn hình duy nhất.
+                    <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                      Đồng bộ tin nhắn, danh mục sản phẩm &amp; chốt đơn {pm.label} trong 1 màn hình duy nhất.
                     </p>
                   </div>
 
-                  {hasLiveOAuth ? (
-                    <div style={{ marginBottom: 14 }}>
+                  {/* 2-tab switch: Nhập tay tài khoản đăng nhập vs OAuth tự động */}
+                  <div style={{ display: 'flex', gap: 6, marginBottom: 12, background: 'var(--bg-subtle)', padding: 4, borderRadius: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setConnectTab('manual')}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        border: 'none',
+                        fontWeight: 700,
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        background: connectTab === 'manual' ? '#FFFFFF' : 'transparent',
+                        color: connectTab === 'manual' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                        boxShadow: connectTab === 'manual' ? 'var(--shadow-xs)' : 'none',
+                      }}
+                    >
+                      Đăng nhập nhập tay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConnectTab('oauth')}
+                      style={{
+                        flex: 1,
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        border: 'none',
+                        fontWeight: 700,
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        background: connectTab === 'oauth' ? '#FFFFFF' : 'transparent',
+                        color: connectTab === 'oauth' ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                        boxShadow: connectTab === 'oauth' ? 'var(--shadow-xs)' : 'none',
+                      }}
+                    >
+                      Ủy quyền tự động (OAuth)
+                    </button>
+                  </div>
+
+                  {connectTab === 'oauth' ? (
+                    <div style={{ marginBottom: 12 }}>
                       <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 12, cursor: 'pointer' }}>
                         <input type="checkbox" checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} style={{ marginTop: 2 }} />
-                        <span>Tôi đồng ý cho phép ứng dụng truy cập và đồng bộ tin nhắn, sản phẩm &amp; đơn hàng từ tài khoản <strong>{pm.label}</strong> của shop.</span>
+                        <span>Tôi đồng ý với Chính sách bảo vệ dữ liệu &amp; cho phép đồng bộ tin nhắn, sản phẩm, đơn hàng từ <strong>{pm.label}</strong>.</span>
                       </label>
+                      {!hasLiveOAuth && (
+                        <div style={{ padding: '8px 10px', borderRadius: 8, background: 'var(--warning-soft)', color: '#92400E', fontSize: 12, marginBottom: 12 }}>
+                          Cổng OAuth tự động cần gắn khóa Partner của {pm.label} trên máy chủ. Bạn có thể chuyển sang tab <strong>Đăng nhập nhập tay</strong> để điền tài khoản kết nối ngay lập tức!
+                        </div>
+                      )}
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button type="button" className="btn btn-secondary" onClick={() => setConnectStep('pick')}>
                           Quay lại
@@ -680,42 +734,93 @@ export default function OmnichannelChatTab({
                           className="btn btn-primary"
                           style={{ flex: 1 }}
                           disabled={!consentChecked || oauthLoading}
-                          onClick={() => handleOAuthPopup(pf)}
+                          onClick={() => hasLiveOAuth ? handleOAuthPopup(pf) : setConnectTab('manual')}
                         >
                           <BrandIcon brand={pf} size={18} />
-                          {oauthLoading ? 'Đang mở đăng nhập...' : `Kết nối với ${pm.label}`}
+                          {oauthLoading ? 'Đang mở đăng nhập...' : hasLiveOAuth ? `Kết nối với ${pm.label}` : 'Chuyển sang Nhập tay'}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <>
                       <div className="form-group">
-                        <label className="form-label">Nhập tên Shop / Link trang {pm.label} của bạn *</label>
+                        <label className="form-label">Tên Fanpage / Gian hàng / Zalo OA *</label>
                         <input
                           className="form-input"
                           required
-                          placeholder={pf === 'facebook' ? 'VD: facebook.com/myshop hoặc Tên Fanpage' : `VD: Tên gian hàng ${pm.label}`}
+                          placeholder={pf === 'facebook' ? 'VD: Huệ Vương Đường Official' : `VD: Gian hàng ${pm.label} của bạn`}
                           value={connectForm.pageName}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            setConnectForm({ ...connectForm, pageName: raw });
-                          }}
+                          onChange={(e) => setConnectForm({ ...connectForm, pageName: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Tài khoản đăng nhập ({pm.label}) *</label>
+                        <input
+                          className="form-input"
+                          required
+                          placeholder={pm.userPlaceholder || 'Email / SĐT quản trị'}
+                          value={connectForm.loginAccount}
+                          onChange={(e) => setConnectForm({ ...connectForm, loginAccount: e.target.value })}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Mật khẩu / Mã xác thực tài khoản *</label>
+                        <div style={{ position: 'relative' }}>
+                          <input
+                            type={showPass ? 'text' : 'password'}
+                            className="form-input"
+                            style={{ paddingRight: 38 }}
+                            required
+                            placeholder={`Nhập mật khẩu tài khoản ${pm.label}`}
+                            value={connectForm.loginPassword}
+                            onChange={(e) => setConnectForm({ ...connectForm, loginPassword: e.target.value })}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPass((v) => !v)}
+                            style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 4 }}
+                            title={showPass ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                          >
+                            {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Link trang / Page ID / Shop ID (nếu có)</label>
+                        <input
+                          className="form-input"
+                          placeholder={pf === 'facebook' ? 'VD: facebook.com/myshop hoặc 537510649451175' : 'VD: Mã gian hàng / Link shop'}
+                          value={connectForm.pageId}
+                          onChange={(e) => setConnectForm({ ...connectForm, pageId: e.target.value })}
                         />
                       </div>
 
-                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 12, cursor: 'pointer' }}>
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12, color: 'var(--text-secondary)', marginBottom: 12, cursor: 'pointer' }}>
                         <input type="checkbox" checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} style={{ marginTop: 2 }} />
-                        <span>Đồng ý kích hoạt đồng bộ tin nhắn, AI tự động tư vấn &amp; chốt đơn nhanh từ <strong>{pm.label}</strong>.</span>
+                        <span>Tôi đã đọc và đồng ý chia sẻ dữ liệu tin nhắn, sản phẩm &amp; đơn hàng với <strong>{pm.label}</strong>.</span>
                       </label>
 
-                      <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                      <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                         <button type="button" className="btn btn-secondary" onClick={() => setConnectStep('pick')}>
                           Quay lại
                         </button>
                         <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={!consentChecked}>
-                          <BrandIcon brand={pf} size={18} /> Kích hoạt kết nối {pm.label}
+                          <BrandIcon brand={pf} size={18} /> Đăng nhập &amp; Kết nối {pm.label}
                         </button>
                       </div>
+
+                      {pm.signupUrl && (
+                        <div style={{ textAlign: 'center', marginBottom: 8 }}>
+                          <a
+                            href={pm.signupUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--brand-primary)', fontWeight: 600 }}
+                          >
+                            <ExternalLink size={12} /> Chưa có gian hàng {pm.label}? Đăng ký ngay
+                          </a>
+                        </div>
+                      )}
                     </>
                   )}
 
