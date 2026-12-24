@@ -477,20 +477,24 @@ export default function ErpProTab({
 
       <div className="chip-row" style={{ marginBottom: 16 }}>
         {[
-          { id: 'staff', label: `Nhân sự & Log (${staff.length})` },
-          { id: 'crm-auto', label: `Chăm sóc lại (${refillReminders.length}) & KM (${promos.length})` },
-          { id: 'debts', label: `Công nợ (${debts.length})` },
-          { id: 'branches', label: 'Chi nhánh & HĐĐT' },
-        ].map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`chip ${subTab === t.id ? 'active' : ''}`}
-            onClick={() => setSubTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
+          { id: 'staff', label: `Nhân sự & Log (${staff.length})`, icon: Users },
+          { id: 'crm-auto', label: `Chăm sóc lại (${refillReminders.length}) & KM (${promos.length})`, icon: BellRing },
+          { id: 'debts', label: `Công nợ (${debts.length})`, icon: Wallet },
+          { id: 'branches', label: 'Chi nhánh & HĐĐT', icon: Building },
+        ].map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              className={`chip ${subTab === t.id ? 'active' : ''}`}
+              onClick={() => setSubTab(t.id)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <Icon size={13} /> {t.label}
+            </button>
+          );
+        })}
       </div>
 
       {subTab === 'staff' && (

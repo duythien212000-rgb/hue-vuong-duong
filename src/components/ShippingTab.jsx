@@ -4,18 +4,24 @@ import {
   Box,
   CheckCircle2,
   ClipboardList,
+  Clock,
+  CornerUpLeft,
   ExternalLink,
   Link2,
   PackageCheck,
   Plus,
   Printer,
   RefreshCw,
+  RotateCcw,
+  RotateCw,
   Send,
   Settings2,
   Trash2,
   Truck,
   UserCheck,
+  Wallet,
   X,
+  XCircle,
 } from 'lucide-react';
 import {
   estimateShippingQuotes,
@@ -29,15 +35,15 @@ import {
 } from '../data/store';
 
 const PIPELINE_STAGES = [
-  { id: 'pending', label: 'Chờ lấy hàng', bg: '#FEF3C7', color: '#92400E' },
-  { id: 'picked_up', label: 'Đã lấy hàng', bg: '#E0E7FF', color: '#3730A3' },
-  { id: 'shipping', label: 'Đang giao hàng', bg: '#E0F2FE', color: '#0369A1' },
-  { id: 'retry_delivery', label: 'Chờ giao lại', bg: '#FFEDD5', color: '#9A3412' },
-  { id: 'returning', label: 'Đang hoàn hàng', bg: '#FCE7F3', color: '#9D174D' },
-  { id: 'wait_to_confirm', label: 'Chờ xác nhận hoàn', bg: '#FEF2F2', color: '#B91C1C' },
-  { id: 'returned', label: 'Đã hoàn hàng', bg: '#FEE2E2', color: '#991B1B' },
-  { id: 'delivered', label: 'Đã giao / Đối soát COD', bg: '#DCFCE7', color: '#166534' },
-  { id: 'cancelled', label: 'Hủy giao hàng', bg: '#F1F5F9', color: '#475569' },
+  { id: 'pending', label: 'Chờ lấy hàng', bg: '#FEF3C7', color: '#92400E', icon: Clock },
+  { id: 'picked_up', label: 'Đã lấy hàng', bg: '#E0E7FF', color: '#3730A3', icon: PackageCheck },
+  { id: 'shipping', label: 'Đang giao hàng', bg: '#E0F2FE', color: '#0369A1', icon: Truck },
+  { id: 'retry_delivery', label: 'Chờ giao lại', bg: '#FFEDD5', color: '#9A3412', icon: RotateCw },
+  { id: 'returning', label: 'Đang hoàn hàng', bg: '#FCE7F3', color: '#9D174D', icon: CornerUpLeft },
+  { id: 'wait_to_confirm', label: 'Chờ xác nhận hoàn', bg: '#FEF2F2', color: '#B91C1C', icon: AlertTriangle },
+  { id: 'returned', label: 'Đã hoàn hàng', bg: '#FEE2E2', color: '#991B1B', icon: RotateCcw },
+  { id: 'delivered', label: 'Đã giao / Đối soát COD', bg: '#DCFCE7', color: '#166534', icon: CheckCircle2 },
+  { id: 'cancelled', label: 'Hủy giao hàng', bg: '#F1F5F9', color: '#475569', icon: XCircle },
 ];
 
 const STATUS_MAP = Object.fromEntries(PIPELINE_STAGES.map((s) => [s.id, s]));
@@ -542,6 +548,7 @@ export default function ShippingTab({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
               {stageCounts.map((st) => {
                 const active = statusFilter === st.id;
+                const StageIcon = st.icon || Truck;
                 return (
                   <button
                     key={st.id}
@@ -556,7 +563,9 @@ export default function ShippingTab({
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: st.color }}>{st.label}</div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: st.color, display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <StageIcon size={13} /> {st.label}
+                    </div>
                     <div className="tabular-nums" style={{ fontSize: 19, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
                       {st.count} <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--text-muted)' }}>đơn</span>
                     </div>

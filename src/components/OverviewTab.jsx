@@ -4,9 +4,16 @@ import {
   ArrowUpRight,
   Building2,
   Copy,
+  MessageSquare,
+  MessageSquareText,
   Package,
   QrCode,
+  Settings,
+  ShoppingCart,
   Sparkles,
+  TrendingDown,
+  Truck,
+  Wallet,
   Zap,
 } from 'lucide-react';
 import {
@@ -140,7 +147,61 @@ export default function OverviewTab({
         )}
       </div>
 
-      {/* 3 KPI Cards (100% Bank Transfer, No Cash, No Profit) */}
+      {/* Quick Visual Action Grid (Easy recognition for shop owners) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+          gap: 10,
+          marginBottom: 16,
+        }}
+      >
+        {[
+          { id: 'pos', label: 'Bán hàng (POS)', icon: ShoppingCart, color: '#16A34A', bg: '#DCFCE7' },
+          { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare, color: '#2563EB', bg: '#DBEAFE' },
+          { id: 'shipping', label: 'Vận chuyển COD', icon: Truck, color: '#EA580C', bg: '#FFEDD5' },
+          { id: 'supplies', label: 'Kho & Giá nhập', icon: Package, color: '#7C3AED', bg: '#EDE9FE' },
+          { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText, color: '#0D9488', bg: '#CCFBF1' },
+          { id: 'settings', label: 'Cấu hình shop', icon: Settings, color: '#475569', bg: '#F1F5F9' },
+        ].map((qa) => {
+          const Icon = qa.icon;
+          return (
+            <button
+              key={qa.id}
+              type="button"
+              onClick={() => onNavigate?.(qa.id)}
+              className="card"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+            >
+              <span
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: qa.bg,
+                  color: qa.color,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon size={17} />
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{qa.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 3 KPI Cards */}
       <div
         style={{
           display: 'grid',
@@ -150,9 +211,11 @@ export default function OverviewTab({
         }}
       >
         <div className="card-hero">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: 0.88, fontSize: 12.5 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: 0.92, fontSize: 12.5 }}>
             <span>Tiền chuyển khoản vào TK</span>
-            <Building2 size={16} />
+            <span style={{ width: 32, height: 32, borderRadius: 10, background: 'rgba(255,255,255,0.18)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Wallet size={17} />
+            </span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 700, marginTop: 8 }}>
             {formatVND(stats.bankTotal)}
@@ -164,8 +227,10 @@ export default function OverviewTab({
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
-            <span>Chi phí vật tư</span>
-            <Package size={16} color="var(--danger)" />
+            <span>Chi phí nhập hàng</span>
+            <span style={{ width: 32, height: 32, borderRadius: 10, background: '#FEE2E2', color: 'var(--danger)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <TrendingDown size={17} />
+            </span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 700, marginTop: 8, color: 'var(--danger)' }}>
             {formatVND(stats.expenseTotal)}
@@ -177,8 +242,10 @@ export default function OverviewTab({
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-secondary)', fontSize: 12.5 }}>
-            <span>Tình trạng kho vật tư</span>
-            <Package size={16} color="var(--brand-accent)" />
+            <span>Tình trạng kho hàng</span>
+            <span style={{ width: 32, height: 32, borderRadius: 10, background: '#EDE9FE', color: '#7C3AED', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Package size={17} />
+            </span>
           </div>
           <div
             className="tabular-nums"

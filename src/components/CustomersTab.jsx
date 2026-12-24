@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   Award,
   Copy,
+  Crown,
   Edit3,
   Gift,
   Plus,
   Search,
   Trash2,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -118,9 +120,11 @@ export default function CustomersTab({
     <div>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Khách hàng (CRM) &amp; Hạng thành viên</h2>
+          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Users size={22} color="var(--brand-primary)" /> Khách hàng (CRM) &amp; Hạng thành viên
+          </h2>
           <p className="page-subtitle">
-            Lưu hồ sơ, bệnh án/ghi chú, tích điểm Bạc/Vàng/Kim Cương, chúc sinh nhật &amp; cảnh báo SĐT bom hàng
+            Lưu hồ sơ, lịch sử mua/ghi chú, tích điểm Bạc/Vàng/Kim Cương, chúc sinh nhật &amp; cảnh báo SĐT bom hàng
           </p>
         </div>
         <button className="btn btn-primary btn-sm" onClick={openNew}>
@@ -135,27 +139,30 @@ export default function CustomersTab({
             <input
               className="form-input"
               style={{ paddingLeft: 36 }}
-              placeholder="Tìm tên khách, SĐT, ghi chú bệnh án..."
+              placeholder="Tìm tên khách, SĐT, ghi chú..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {[
-              { id: 'all', label: `Tất cả (${customers.length})` },
-              { id: 'vip', label: 'VIP (Vàng / Kim Cương)' },
-              { id: 'birthday', label: `Sinh nhật T${currentMonth}` },
-              { id: 'flagged', label: 'Cảnh báo hoàn / bom' },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className={`btn btn-sm ${filter === f.id ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setFilter(f.id)}
-              >
-                {f.label}
-              </button>
-            ))}
+              { id: 'all', label: `Tất cả (${customers.length})`, icon: Users },
+              { id: 'vip', label: 'VIP (Vàng / Kim Cương)', icon: Crown },
+              { id: 'birthday', label: `Sinh nhật T${currentMonth}`, icon: Gift },
+              { id: 'flagged', label: 'Cảnh báo hoàn / bom', icon: AlertTriangle },
+            ].map((f) => {
+              const Icon = f.icon;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`btn btn-sm ${filter === f.id ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setFilter(f.id)}
+                >
+                  <Icon size={14} /> {f.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

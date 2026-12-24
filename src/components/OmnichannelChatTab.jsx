@@ -17,11 +17,34 @@ import { formatVND } from '../data/store';
 import { localApi } from '../firebase';
 
 const PLATFORM_META = {
-  facebook: { label: 'Facebook', color: '#1877F2', bg: '#EFF6FF' },
-  zalo: { label: 'Zalo OA', color: '#0068FF', bg: '#EFF6FF' },
-  shopee: { label: 'Shopee', color: '#EE4D2D', bg: '#FFF7ED' },
-  instagram: { label: 'Instagram', color: '#E1306C', bg: '#FDF2F8' },
+  facebook: { label: 'Facebook', color: '#1877F2', bg: '#EFF6FF', badge: 'f' },
+  zalo: { label: 'Zalo OA', color: '#0068FF', bg: '#EFF6FF', badge: 'Z' },
+  shopee: { label: 'Shopee', color: '#EE4D2D', bg: '#FFF7ED', badge: 'S' },
+  instagram: { label: 'Instagram', color: '#E1306C', bg: '#FDF2F8', badge: 'IG' },
 };
+
+function PlatformBadgeIcon({ platform, size = 18 }) {
+  const pm = PLATFORM_META[platform] || PLATFORM_META.facebook;
+  return (
+    <span
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 6,
+        background: pm.color,
+        color: '#fff',
+        fontSize: Math.max(9, Math.floor(size * 0.56)),
+        fontWeight: 900,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+      }}
+    >
+      {pm.badge}
+    </span>
+  );
+}
 
 export default function OmnichannelChatTab({
   user,
@@ -304,6 +327,7 @@ export default function OmnichannelChatTab({
             className={`btn btn-sm ${platformFilter === f.id ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => setPlatformFilter(f.id)}
           >
+            {f.id !== 'all' ? <PlatformBadgeIcon platform={f.id} size={16} /> : <MessageSquare size={14} />}
             {f.label}
           </button>
         ))}
@@ -344,8 +368,8 @@ export default function OmnichannelChatTab({
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{t.customerName}</strong>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: pm.bg, color: pm.color }}>
-                        {pm.label}
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 999, background: pm.bg, color: pm.color, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <PlatformBadgeIcon platform={t.platform} size={14} /> {pm.label}
                       </span>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

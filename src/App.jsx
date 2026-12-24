@@ -33,11 +33,13 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  ShoppingCart,
   Smartphone,
   Sparkles,
   Truck,
   User,
   Users,
+  Wallet,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -95,17 +97,17 @@ import AiSupportBot from './components/AiSupportBot';
 import OmnichannelChatTab from './components/OmnichannelChatTab';
 
 const NAV_ITEMS = [
-  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard, group: 'VẬN HÀNH CỐT LÕI' },
-  { id: 'pos', label: 'Bán hàng (POS)', icon: Sparkles, group: 'VẬN HÀNH CỐT LÕI' },
-  { id: 'bank', label: 'Tiền vào TK', icon: Building2, group: 'VẬN HÀNH CỐT LÕI' },
-  { id: 'supplies', label: 'Kho & Giá nhập', icon: Package, group: 'VẬN HÀNH CỐT LÕI' },
-  { id: 'shipping', label: 'Vận chuyển & COD', icon: Truck, group: 'VẬN HÀNH CỐT LÕI' },
-  { id: 'customers', label: 'Khách hàng (CRM)', icon: Users, group: 'KÊNH & CHĂM SÓC' },
-  { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare, group: 'KÊNH & CHĂM SÓC' },
-  { id: 'erp', label: 'Quản trị Pro', icon: Briefcase, group: 'KÊNH & CHĂM SÓC' },
-  { id: 'theme', label: 'Giao diện', icon: Palette, group: 'HỆ THỐNG' },
-  { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText, group: 'HỆ THỐNG' },
-  { id: 'settings', label: 'Cấu hình', icon: Settings, group: 'HỆ THỐNG' },
+  { id: 'overview', label: 'Tổng quan', icon: LayoutDashboard, group: 'VẬN HÀNH CỐT LÕI', color: '#15803D', bg: '#DCFCE7' },
+  { id: 'pos', label: 'Bán hàng (POS)', icon: ShoppingCart, group: 'VẬN HÀNH CỐT LÕI', color: '#16A34A', bg: '#DCFCE7' },
+  { id: 'bank', label: 'Tiền vào TK', icon: Wallet, group: 'VẬN HÀNH CỐT LÕI', color: '#0D9488', bg: '#CCFBF1' },
+  { id: 'supplies', label: 'Kho & Giá nhập', icon: Package, group: 'VẬN HÀNH CỐT LÕI', color: '#7C3AED', bg: '#EDE9FE' },
+  { id: 'shipping', label: 'Vận chuyển & COD', icon: Truck, group: 'VẬN HÀNH CỐT LÕI', color: '#EA580C', bg: '#FFEDD5' },
+  { id: 'customers', label: 'Khách hàng (CRM)', icon: Users, group: 'KÊNH & CHĂM SÓC', color: '#D97706', bg: '#FEF3C7' },
+  { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare, group: 'KÊNH & CHĂM SÓC', color: '#2563EB', bg: '#DBEAFE' },
+  { id: 'erp', label: 'Quản trị Pro', icon: Briefcase, group: 'KÊNH & CHĂM SÓC', color: '#4F46E5', bg: '#E0E7FF' },
+  { id: 'theme', label: 'Giao diện', icon: Palette, group: 'HỆ THỐNG', color: '#DB2777', bg: '#FCE7F3' },
+  { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText, group: 'HỆ THỐNG', color: '#0284C7', bg: '#E0F2FE' },
+  { id: 'settings', label: 'Cấu hình', icon: Settings, group: 'HỆ THỐNG', color: '#475569', bg: '#F1F5F9' },
 ];
 
 function generateWebhookToken() {
@@ -2540,13 +2542,28 @@ export default function App() {
                 </div>
                 {grpItems.map((item) => {
                   const Icon = item.icon;
+                  const isAct = activeTab === item.id;
                   return (
                     <button
                       key={item.id}
-                      className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+                      className={`nav-item ${isAct ? 'active' : ''}`}
                       onClick={() => setActiveTab(item.id)}
                     >
-                      <Icon size={17} />
+                      <span
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 8,
+                          background: isAct ? 'rgba(255,255,255,0.2)' : (item.bg || 'var(--bg-canvas)'),
+                          color: isAct ? '#fff' : (item.color || 'var(--brand-primary)'),
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Icon size={15} />
+                      </span>
                       <span>{item.label}</span>
                     </button>
                   );
