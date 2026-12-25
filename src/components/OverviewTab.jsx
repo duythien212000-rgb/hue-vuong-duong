@@ -23,6 +23,7 @@ import {
   isSameDay,
   isWithinDays,
 } from '../data/store';
+import { ChartModeToggle, DonutPieChart } from './AnalyticsCharts';
 
 export default function OverviewTab({
   settings,
@@ -343,49 +344,25 @@ export default function OverviewTab({
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>Dòng tiền 7 ngày gần nhất</h3>
                 <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Xanh: Doanh thu vào • Đỏ: Chi nhập &amp; vận hành</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <div style={{ display: 'inline-flex', background: 'var(--bg-subtle)', padding: 3, borderRadius: 'var(--radius-full)' }}>
-                  <button
-                    type="button"
-                    onClick={() => setChartType('wave')}
-                    style={{
-                      border: 'none',
-                      padding: '5px 12px',
-                      borderRadius: 'var(--radius-full)',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: chartType === 'wave' ? 'var(--brand-primary)' : 'transparent',
-                      color: chartType === 'wave' ? '#fff' : 'var(--text-secondary)',
-                    }}
-                  >
-                    Sóng
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartType('bar')}
-                    style={{
-                      border: 'none',
-                      padding: '5px 12px',
-                      borderRadius: 'var(--radius-full)',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: chartType === 'bar' ? 'var(--brand-primary)' : 'transparent',
-                      color: chartType === 'bar' ? '#fff' : 'var(--text-secondary)',
-                    }}
-                  >
-                    Cột
-                  </button>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <ChartModeToggle value={chartType} onChange={setChartType} modes={['wave', 'bar', 'pie']} />
                 <button className="btn btn-ghost btn-sm" onClick={() => onNavigate('pos')}>
                   <Sparkles size={15} /> Tạo đơn mới
                 </button>
               </div>
             </div>
 
-            {/* Interactive Wave / Smooth Area Chart */}
-            {(() => {
+            {/* Interactive Wave / Clustered Bar / Donut Pie Chart */}
+            {chartType === 'pie' ? (
+              <DonutPieChart
+                centerLabel="Thu vs Chi 7 ngày"
+                centerValue={chartDays.days.reduce((s, d) => s + d.income + d.expense, 0)}
+                items={[
+                  { label: 'Thu vào (CK & Quầy)', value: chartDays.days.reduce((s, d) => s + d.income, 0), color: '#0066FF' },
+                  { label: 'Chi nhập & Quỹ', value: chartDays.days.reduce((s, d) => s + d.expense, 0), color: '#EF4444' },
+                ]}
+              />
+            ) : (() => {
               const W = 560;
               const H = 148;
               const padX = 28;
