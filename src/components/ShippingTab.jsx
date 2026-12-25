@@ -1289,7 +1289,7 @@ export default function ShippingTab({
                     boxShadow: drawerMode === 'login' ? 'var(--shadow-xs)' : 'none',
                   }}
                 >
-                  Đăng nhập tài khoản (Nhập tay)
+                  Đăng nhập / Nhập tay
                 </button>
                 <button
                   type="button"

@@ -871,6 +871,31 @@ export default function App() {
         }).catch(() => {});
       }
     }
+    // 3. Auto-record Customer Debt if partial payment
+    if (Number(order.debtRemainder) > 0 && u && u.uid !== 'demo-local' && !isFirebaseConfigured) {
+      await saveLocalCol('debts', setDebts, null, {
+        kind: 'receivable',
+        partyName: order.customerName || 'Khách mua hàng',
+        phone: order.customerPhone || '',
+        totalAmount: Number(order.fullOrderTotal) || Number(order.amount) + Number(order.debtRemainder),
+        paidAmount: Number(order.amount) || 0,
+        note: `Thanh toán một phần POS: ${order.serviceName || ''}`,
+      }).catch(() => {});
+    }
+    // 4. Auto-create Shipment if delivery/COD selected on POS
+    if (order.createShipment && u && u.uid !== 'demo-local' && !isFirebaseConfigured) {
+      await handleSaveShipment(null, {
+        carrier: order.shippingCarrier || 'GHTK',
+        trackingCode: order.bankRef || `POS${String(Date.now()).slice(-6)}`,
+        customerName: order.customerName || 'Khách nhận hàng',
+        customerPhone: order.customerPhone || '',
+        address: order.deliveryAddress || 'Giao tận nơi',
+        itemsSummary: order.serviceName || 'Đơn POS',
+        codAmount: order.paymentMethod === 'Thu hộ (COD)' ? (Number(order.fullOrderTotal) || 0) : (Number(order.debtRemainder) || 0),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
   };
 
   // Actions
@@ -3214,6 +3239,7 @@ export default function App() {
           <SettingsTab
             user={user}
             settings={settings}
+            auditLogs={auditLogs}
             currentDeviceId={deviceId}
             onRemoveDevice={handleRemoveDevice}
             onTransferPrimary={handleTransferPrimary}

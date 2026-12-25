@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  Clock,
   Download,
   Hash,
   LogOut,
@@ -19,6 +20,7 @@ import {
   PRINT_DOC_TYPES,
   PRINT_PAPER_SIZES,
   VIETQR_BANKS,
+  formatDateTime,
   formatOrderCode,
   formatVND,
   getVietQRUrl,
@@ -30,9 +32,10 @@ import {
 
 const SETTINGS_MENU = [
   { id: 'general', label: 'Cấu hình chung & Mã đơn', icon: Store },
-  { id: 'payment', label: 'Ngân hàng VietQR & PIN', icon: Building2 },
+  { id: 'payment', label: 'Thanh toán & Ngân hàng VietQR', icon: Building2 },
   { id: 'sync', label: 'Tự động nhận tiền CK', icon: MessageSquareText },
   { id: 'prints', label: 'Mẫu in & Hóa đơn', icon: Printer },
+  { id: 'activity', label: 'Nhật ký hoạt động (Audit Log)', icon: Clock },
   { id: 'backup', label: 'Sao lưu, Tài khoản & Thiết bị', icon: ShieldCheck },
 ];
 
@@ -51,6 +54,7 @@ const BUSINESS_FIELDS = [
 export default function SettingsTab({
   user,
   settings,
+  auditLogs = [],
   currentDeviceId,
   onRemoveDevice,
   onTransferPrimary,
@@ -63,6 +67,7 @@ export default function SettingsTab({
   onRestoreBackup,
 }) {
   const [section, setSection] = useState('general');
+  const [logSearch, setLogSearch] = useState('');
   const [form, setForm] = useState({
     ...settings,
     businessField: settings.businessField || 'Thời trang & Phụ kiện',
@@ -679,6 +684,56 @@ export default function SettingsTab({
               </form>
             );
           })()}
+
+          {section === 'activity' && (
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Clock size={18} color="var(--brand-primary)" /> Nhật ký hoạt động cửa hàng (Audit Log)
+                  </h3>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    Theo dõi lịch sử thao tác bán hàng, kiểm kho, chuyển ca &amp; thu chi của chủ shop và nhân viên
+                  </div>
+                </div>
+                <input
+                  className="form-input"
+                  style={{ width: 220, padding: '6px 10px', fontSize: 13 }}
+                  placeholder="Tìm theo tên hoặc hành động..."
+                  value={logSearch}
+                  onChange={(e) => setLogSearch(e.target.value)}
+                />
+              </div>
+              {(() => {
+                const q = logSearch.trim().toLowerCase();
+                const list = (auditLogs || []).filter((l) => !q || `${l.action || ''} ${l.actor || ''}`.toLowerCase().includes(q));
+                if (list.length === 0) {
+                  return (
+                    <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                      Chưa có nhật ký hoạt động nào phù hợp.
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 480, overflowY: 'auto' }}>
+                    {list.slice(0, 60).map((log, i) => (
+                      <div key={log.id || i} style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                        <div>
+                          <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>{log.action}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                            Người thực hiện: <strong>{log.actor || 'Hệ thống'}</strong>
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {log.createdAt ? formatDateTime(log.createdAt) : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {section === 'backup' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

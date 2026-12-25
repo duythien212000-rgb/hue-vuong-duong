@@ -74,7 +74,16 @@ export default function ErpProTab({
   const [editingRoles, setEditingRoles] = useState(false);
 
   // Promo form
-  const [promoForm, setPromoForm] = useState({ code: '', title: '', type: 'percent', value: '10' });
+  const [promoForm, setPromoForm] = useState({
+    promoKind: 'code',
+    code: '',
+    title: '',
+    type: 'percent',
+    value: '10',
+    maxDiscount: '',
+    minOrder: '',
+    stackable: true,
+  });
 
   // Debt form
   const [debtForm, setDebtForm] = useState({ kind: 'receivable', partyName: '', phone: '', totalAmount: '', paidAmount: '', dueDate: '', note: '' });
@@ -284,13 +293,26 @@ export default function ErpProTab({
     e.preventDefault();
     if (!promoForm.code.trim()) return;
     await onSavePromo(null, {
+      promoKind: promoForm.promoKind || 'code',
       code: promoForm.code.trim().toUpperCase(),
       title: promoForm.title.trim() || `Ưu đãi ${promoForm.code.trim().toUpperCase()}`,
       type: promoForm.type,
       value: Number(promoForm.value) || 0,
+      maxDiscount: parseMoney(promoForm.maxDiscount),
+      minOrder: parseMoney(promoForm.minOrder),
+      stackable: Boolean(promoForm.stackable),
       active: true,
     });
-    setPromoForm({ code: '', title: '', type: 'percent', value: '10' });
+    setPromoForm({
+      promoKind: 'code',
+      code: '',
+      title: '',
+      type: 'percent',
+      value: '10',
+      maxDiscount: '',
+      minOrder: '',
+      stackable: true,
+    });
   };
 
   const handleCreateDebt = async (e) => {
@@ -834,25 +856,48 @@ export default function ErpProTab({
 
           <div className="card" style={{ height: 'fit-content' }}>
             <h3 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Tag size={18} color="var(--brand-primary)" /> Mã giảm giá &amp; Combo khuyến mãi
+              <Tag size={18} color="var(--brand-primary)" /> Chương trình &amp; Mã khuyến mại chuẩn Sapo
             </h3>
             <form onSubmit={handleCreatePromo} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 12 }}>
-              <input className="form-input" placeholder="Mã (VD: GIAM10)" required value={promoForm.code} onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })} />
-              <input className="form-input" placeholder="Mô tả (VD: Giảm 10%)" value={promoForm.title} onChange={(e) => setPromoForm({ ...promoForm, title: e.target.value })} />
-              <select className="form-select" value={promoForm.type} onChange={(e) => setPromoForm({ ...promoForm, type: e.target.value })}>
-                <option value="percent">Giảm theo %</option>
-                <option value="fixed">Giảm tiền mặt (VNĐ)</option>
+              <select className="form-select" value={promoForm.promoKind} onChange={(e) => setPromoForm({ ...promoForm, promoKind: e.target.value })}>
+                <option value="code">Mã khuyến mại (Nhập mã)</option>
+                <option value="auto">Chương trình tự động</option>
               </select>
-              <input type="number" className="form-input" placeholder="Giá trị" value={promoForm.value} onChange={(e) => setPromoForm({ ...promoForm, value: e.target.value })} />
+              <select className="form-select" value={promoForm.type} onChange={(e) => setPromoForm({ ...promoForm, type: e.target.value })}>
+                <option value="percent">Giảm theo % (Có trần tối đa)</option>
+                <option value="fixed">Giảm tiền mặt (VNĐ)</option>
+                <option value="gift">Mua X tặng Y / Quà kèm</option>
+                <option value="freeship">Miễn phí vận chuyển</option>
+              </select>
+              <input className="form-input" placeholder="Mã (VD: GIAM10)" required value={promoForm.code} onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })} />
+              <input className="form-input" placeholder="Mô tả ưu đãi" value={promoForm.title} onChange={(e) => setPromoForm({ ...promoForm, title: e.target.value })} />
+              <input type="number" className="form-input tabular-nums" placeholder="Giá trị (% hoặc VNĐ)" value={promoForm.value} onChange={(e) => setPromoForm({ ...promoForm, value: e.target.value })} />
+              <input className="form-input tabular-nums" placeholder="Giảm tối đa (VNĐ)" value={promoForm.maxDiscount} onChange={(e) => setPromoForm({ ...promoForm, maxDiscount: formatMoneyInputValue(e.target.value) })} />
+              <input className="form-input tabular-nums" style={{ gridColumn: '1 / -1' }} placeholder="Đơn hàng tối thiểu (VNĐ, bỏ trống nếu mọi đơn)" value={promoForm.minOrder} onChange={(e) => setPromoForm({ ...promoForm, minOrder: formatMoneyInputValue(e.target.value) })} />
+              <label style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}>
+                <input type="checkbox" checked={Boolean(promoForm.stackable)} onChange={(e) => setPromoForm({ ...promoForm, stackable: e.target.checked })} />
+                Cho phép kết hợp cộng dồn với khuyến mại khác
+              </label>
               <button type="submit" className="btn btn-primary btn-sm" style={{ gridColumn: '1 / -1' }}>
-                <Plus size={14} /> Tạo mã khuyến mãi
+                <Plus size={14} /> Tạo khuyến mại chuẩn Sapo
               </button>
             </form>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {promos.map((p) => (
-                <div key={p.id} style={{ padding: 8, borderRadius: 8, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div key={p.id} style={{ padding: 9, borderRadius: 8, border: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <div>
-                    <strong>{p.code}</strong> — {p.title} ({p.type === 'percent' ? `${p.value}%` : formatVND(p.value)})
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span className={`badge ${p.promoKind === 'auto' ? 'badge-success' : 'badge-neutral'}`} style={{ fontSize: 10.5 }}>
+                        {p.promoKind === 'auto' ? 'Tự động' : 'Mã KM'}
+                      </span>
+                      <strong>{p.code}</strong>
+                      <span>— {p.title}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      {p.type === 'percent' ? `Giảm ${p.value}%` : p.type === 'freeship' ? `Freeship ${formatVND(p.value || 0)}` : p.type === 'gift' ? `Quà tặng ${formatVND(p.value || 0)}` : `Giảm ${formatVND(p.value || 0)}`}
+                      {Number(p.maxDiscount) > 0 && ` • Tối đa ${formatVND(p.maxDiscount)}`}
+                      {Number(p.minOrder) > 0 && ` • Đơn từ ${formatVND(p.minOrder)}`}
+                    </div>
                   </div>
                   <button type="button" className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={() => onDeletePromo(p.id)}>
                     <Trash2 size={14} />

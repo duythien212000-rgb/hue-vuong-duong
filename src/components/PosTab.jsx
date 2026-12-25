@@ -75,6 +75,13 @@ export default function PosTab({
   const [showReceiptPreview, setShowReceiptPreview] = useState(false);
   const [directAmt, setDirectAmt] = useState('');
   const [directRef, setDirectRef] = useState('');
+  const [directPayMethod, setDirectPayMethod] = useState('Chuyển khoản');
+  const [deliveryMode, setDeliveryMode] = useState('pickup'); // 'pickup' | 'carrier'
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [shippingCarrier, setShippingCarrier] = useState('GHTK');
+  const [customItemOpen, setCustomItemOpen] = useState(false);
+  const [customItemName, setCustomItemName] = useState('');
+  const [customItemPrice, setCustomItemPrice] = useState('');
   const [qrRef, setQrRef] = useState('');
 
   // Add/Edit service modal
@@ -85,8 +92,10 @@ export default function PosTab({
     barcode: '',
     duration: '1 phần',
     price: '',
+    compareAtPrice: '',
     wholesalePrice: '',
     importPrice: '',
+    storageLocation: '',
     dryWeight: '',
     variantsText: '',
     category: SERVICE_CATEGORIES[0],
@@ -332,6 +341,10 @@ export default function PosTab({
     if (cart.length === 0 || finalTotal <= 0) return;
     setDirectAmt(formatDots(finalTotal));
     setDirectRef('');
+    setDirectPayMethod('Chuyển khoản');
+    setDeliveryMode('pickup');
+    setDeliveryAddress(matchedCustomer?.address || '');
+    setShippingCarrier('GHTK');
     setShowDirectModal(true);
   };
 
@@ -443,15 +456,25 @@ export default function PosTab({
 
   const submitDirectConfirm = async (e) => {
     e.preventDefault();
-    const amt = parseMoney(directAmt) || finalTotal;
+    const rawPaid = parseMoney(directAmt);
+    const paidAmt = rawPaid >= 0 && directAmt.trim() !== '' ? rawPaid : finalTotal;
+    const isCod = directPayMethod === 'Thu hộ (COD)';
+    const actualCollected = isCod ? 0 : paidAmt;
+    const debtRemainder = isCod ? 0 : Math.max(0, finalTotal - paidAmt);
     const ok = await onCompleteTransfer({
-      amount: amt,
-      customerName: customerName.trim() || matchedCustomer?.name || 'Khách chuyển khoản',
+      amount: actualCollected > 0 ? actualCollected : finalTotal,
+      fullOrderTotal: finalTotal,
+      debtRemainder,
+      paymentMethod: directPayMethod,
+      createShipment: deliveryMode === 'carrier' || isCod,
+      deliveryAddress: deliveryAddress.trim(),
+      shippingCarrier,
+      customerName: customerName.trim() || matchedCustomer?.name || 'Khách tại quầy',
       customerPhone: customerPhone.trim(),
       serviceName: serviceSummary,
       transferContent: transferNote,
-      bankRef: directRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
-      source: 'manual',
+      bankRef: directRef.trim() || `ORD${Math.floor(10000000 + Math.random() * 90000000)}`,
+      source: isCod ? 'pos_cod' : 'manual',
       staffId: selectedSeller.id,
       staffName: selectedSeller.name,
       deductItems: buildDeductItems(),
@@ -496,8 +519,10 @@ export default function PosTab({
       barcode: '',
       duration: '1 phần',
       price: '',
+      compareAtPrice: '',
       wholesalePrice: '',
       importPrice: '',
+      storageLocation: '',
       dryWeight: '',
       variantsText: '',
       category: SERVICE_CATEGORIES[0],
@@ -514,8 +539,10 @@ export default function PosTab({
       barcode: srv.barcode || '',
       duration: srv.duration || '1 phần',
       price: formatDots(srv.price),
+      compareAtPrice: srv.compareAtPrice ? formatDots(srv.compareAtPrice) : '',
       wholesalePrice: srv.wholesalePrice ? formatDots(srv.wholesalePrice) : '',
       importPrice: srv.importPrice ? formatDots(srv.importPrice) : '',
+      storageLocation: srv.storageLocation || '',
       dryWeight: srv.dryWeight ? String(srv.dryWeight) : '',
       variantsText: Array.isArray(srv.variants) ? srv.variants.join(', ') : '',
       category: srv.category || SERVICE_CATEGORIES[0],
@@ -628,8 +655,10 @@ export default function PosTab({
         barcode: srvForm.barcode.trim(),
         duration: srvForm.duration.trim() || '1 phần',
         price,
+        compareAtPrice: parseMoney(srvForm.compareAtPrice),
         wholesalePrice: parseMoney(srvForm.wholesalePrice),
         importPrice: parseMoney(srvForm.importPrice),
+        storageLocation: srvForm.storageLocation.trim(),
         dryWeight: Number(srvForm.dryWeight) || 0,
         variants: cleanVariants,
         category: srvForm.category,
@@ -1204,7 +1233,7 @@ export default function PosTab({
             </div>
           )}
 
-          <form onSubmit={handleBarcodeSubmit} style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+          <form onSubmit={handleBarcodeSubmit} style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
             <div style={{ position: 'relative', flex: 1 }}>
               <Barcode size={15} style={{ position: 'absolute', left: 10, top: 11, color: 'var(--text-muted)' }} />
               <input
@@ -1216,7 +1245,48 @@ export default function PosTab({
               />
             </div>
             <button type="submit" className="btn btn-secondary btn-sm">Thêm</button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              title="Thêm sản phẩm / dịch vụ tùy chỉnh ngoài danh mục"
+              onClick={() => setCustomItemOpen((v) => !v)}
+            >
+              <Plus size={14} /> Món lẻ
+            </button>
           </form>
+
+          {customItemOpen && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr auto', gap: 6, padding: 8, background: 'var(--bg-canvas)', borderRadius: 8, marginBottom: 10, border: '1px solid var(--border-hairline)' }}>
+              <input
+                className="form-input"
+                style={{ padding: '6px 8px', fontSize: 12.5 }}
+                placeholder="Tên món / dịch vụ tùy chỉnh..."
+                value={customItemName}
+                onChange={(e) => setCustomItemName(e.target.value)}
+              />
+              <input
+                className="form-input tabular-nums"
+                style={{ padding: '6px 8px', fontSize: 12.5 }}
+                placeholder="Đơn giá (VNĐ)"
+                value={customItemPrice}
+                onChange={(e) => setCustomItemPrice(formatMoneyInputValue(e.target.value))}
+              />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => {
+                  const p = parseMoney(customItemPrice);
+                  if (!customItemName.trim() || p <= 0) return;
+                  addToCart({ id: `custom_${Date.now()}`, name: customItemName.trim(), price: p, duration: '1 phần' });
+                  setCustomItemName('');
+                  setCustomItemPrice('');
+                  setCustomItemOpen(false);
+                }}
+              >
+                + Đưa vào
+              </button>
+            </div>
+          )}
 
           <div className="form-group">
             <label className="form-label">Giảm giá / Khuyến mãi (VNĐ)</label>
@@ -1233,13 +1303,18 @@ export default function PosTab({
               {promos.length > 0 && (
                 <select
                   className="form-select"
-                  style={{ width: 'auto', maxWidth: 145, fontSize: 12 }}
+                  style={{ width: 'auto', maxWidth: 155, fontSize: 12 }}
                   value=""
                   onChange={(e) => {
                     const p = promos.find((x) => x.id === e.target.value);
                     if (!p) return;
-                    const amt = p.type === 'percent' ? Math.round((subtotal * (Number(p.value) || 0)) / 100) : (Number(p.value) || 0);
-                    setDiscountInput(formatDots(amt));
+                    if (Number(p.minOrder) > 0 && subtotal < Number(p.minOrder)) {
+                      alert(`Mã ${p.code} áp dụng cho đơn từ ${formatVND(p.minOrder)} trở lên!`);
+                      return;
+                    }
+                    const rawAmt = p.type === 'percent' ? Math.round((subtotal * (Number(p.value) || 0)) / 100) : (Number(p.value) || 0);
+                    const finalAmt = Number(p.maxDiscount) > 0 ? Math.min(rawAmt, Number(p.maxDiscount)) : rawAmt;
+                    setDiscountInput(formatDots(finalAmt));
                   }}
                 >
                   <option value="">🏷️ Mã KM...</option>
@@ -1344,47 +1419,100 @@ export default function PosTab({
         </div>
       )}
 
-      {/* Direct Transfer Confirm Modal */}
-      {showDirectModal && (
-        <div className="modal-backdrop" onClick={() => setShowDirectModal(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--brand-primary)' }}>
-                Xác nhận tiền đã chuyển vào TK
-              </h3>
-              <button className="btn btn-ghost btn-sm" onClick={() => setShowDirectModal(false)}>
-                <X size={18} />
-              </button>
+      {/* Direct Payment + Partial Debt + Delivery Checkout Modal (Sapo-grade) */}
+      {showDirectModal && (() => {
+        const paidVal = directAmt.trim() === '' ? finalTotal : parseMoney(directAmt);
+        const remDebt = directPayMethod === 'Thu hộ (COD)' ? 0 : Math.max(0, finalTotal - paidVal);
+        return (
+          <div className="modal-backdrop" onClick={() => setShowDirectModal(false)}>
+            <div className="modal-sheet" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 17.5, fontWeight: 700, color: 'var(--brand-primary)' }}>
+                  Chốt đơn &amp; Thanh toán / Giao hàng
+                </h3>
+                <button className="btn btn-ghost btn-sm" onClick={() => setShowDirectModal(false)}>
+                  <X size={18} />
+                </button>
+              </div>
+              <form onSubmit={submitDirectConfirm}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div className="form-group">
+                    <label className="form-label">Hình thức thanh toán</label>
+                    <select className="form-select" value={directPayMethod} onChange={(e) => setDirectPayMethod(e.target.value)}>
+                      <option value="Chuyển khoản">Chuyển khoản (VietQR)</option>
+                      <option value="Tiền mặt">Tiền mặt tại quầy</option>
+                      <option value="Thanh toán thẻ">Quẹt thẻ / POS NH</option>
+                      <option value="Thu hộ (COD)">Thu hộ COD (Vận chuyển)</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Hình thức giao nhận</label>
+                    <select className="form-select" value={deliveryMode} onChange={(e) => setDeliveryMode(e.target.value)}>
+                      <option value="pickup">Giao tại quầy (Đã giao)</option>
+                      <option value="carrier">Đẩy vận đơn giao tận nơi</option>
+                    </select>
+                  </div>
+                </div>
+
+                {directPayMethod !== 'Thu hộ (COD)' && (
+                  <div className="form-group">
+                    <label className="form-label">Số tiền khách thanh toán ngay (Tổng đơn: {formatVND(finalTotal)})</label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      className="form-input tabular-nums"
+                      value={directAmt}
+                      onChange={(e) => setDirectAmt(formatMoneyInputValue(e.target.value))}
+                    />
+                    {remDebt > 0 && (
+                      <div style={{ marginTop: 6, padding: '6px 10px', borderRadius: 8, background: 'var(--warning-soft)', color: '#92400E', fontSize: 12, fontWeight: 600 }}>
+                        Thanh toán một phần: Khách còn thiếu <strong className="tabular-nums">{formatVND(remDebt)}</strong> → Tự động ghi vào Sổ Công nợ!
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {(deliveryMode === 'carrier' || directPayMethod === 'Thu hộ (COD)') && (
+                  <div style={{ padding: 10, borderRadius: 10, background: 'var(--bg-canvas)', border: '1px solid var(--border-hairline)', marginBottom: 12 }}>
+                    <div className="form-group" style={{ marginBottom: 8 }}>
+                      <label className="form-label">Hãng vận chuyển giao hàng</label>
+                      <select className="form-select" value={shippingCarrier} onChange={(e) => setShippingCarrier(e.target.value)}>
+                        {['GHTK', 'GHN', 'SPX', 'VTP', 'J&T', 'BEST', 'VNPOST', 'AHAMOVE'].map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Địa chỉ giao hàng *</label>
+                      <input
+                        className="form-input"
+                        required
+                        placeholder="Số nhà, đường, quận/huyện, tỉnh thành..."
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">Mã giao dịch / Ghi chú đơn</label>
+                  <input
+                    className="form-input"
+                    placeholder="Tùy chọn (VD: FT2635... hoặc ghi chú)"
+                    value={directRef}
+                    onChange={(e) => setDirectRef(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                  <CheckCircle2 size={16} /> Xác nhận chốt đơn ({formatVND(finalTotal)})
+                </button>
+              </form>
             </div>
-            <form onSubmit={submitDirectConfirm}>
-              <div className="form-group">
-                <label className="form-label">Số tiền khách đã chuyển (VNĐ) *</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  className="form-input tabular-nums"
-                  value={directAmt}
-                  onChange={(e) => setDirectAmt(formatMoneyInputValue(e.target.value))}
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Mã chuyển tiền / Mã giao dịch *</label>
-                <input
-                  required
-                  className="form-input"
-                  placeholder="VD: FT2635... hoặc số bút toán"
-                  value={directRef}
-                  onChange={(e) => setDirectRef(e.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                Cộng vào sổ
-              </button>
-            </form>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* VietQR Payment Modal */}
       {showQRModal && (
@@ -1605,6 +1733,28 @@ export default function PosTab({
                     placeholder="68.000"
                     value={srvForm.importPrice}
                     onChange={(e) => setSrvForm({ ...srvForm, importPrice: formatMoneyInputValue(e.target.value) })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Giá so sánh / Giá gốc</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="form-input tabular-nums"
+                    placeholder="VD: 150.000"
+                    value={srvForm.compareAtPrice}
+                    onChange={(e) => setSrvForm({ ...srvForm, compareAtPrice: formatMoneyInputValue(e.target.value) })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Vị trí lưu kho</label>
+                  <input
+                    className="form-input"
+                    placeholder="VD: Kệ A2 - Tầng 3"
+                    value={srvForm.storageLocation}
+                    onChange={(e) => setSrvForm({ ...srvForm, storageLocation: e.target.value })}
                   />
                 </div>
               </div>
