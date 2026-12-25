@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="teraposBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="55%" stop-color="#0088FF" />
+      <stop offset="100%" stop-color="#0F4C81" />
+    </linearGradient>
+    <linearGradient id="teraposShine" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#teraposBg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" stroke="url(#teraposShine)" stroke-width="1.5" />
+  <path d="M16 20C16 18.343 17.343 17 19 17H45C46.657 17 48 18.343 48 20V23.5C48 25.157 46.657 26.5 45 26.5H36V46C36 47.657 34.657 49 33 49H31C29.343 49 28 47.657 28 46V26.5H19C17.343 26.5 16 25.157 16 23.5V20Z" fill="#FFFFFF" />
+  <circle cx="46" cy="43" r="5" fill="#38BDF8" stroke="#FFFFFF" stroke-width="2" />
+</svg>

@@ -45,7 +45,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import logoImg from './assets/logo.jpg';
+import logoImg from './assets/terapos-logo.svg';
 import {
   OperationType,
   auth,
@@ -540,7 +540,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `hue-vuong-duong-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `terapos-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Đã tải xuống tệp sao lưu toàn bộ dữ liệu!');
@@ -1091,7 +1091,7 @@ export default function App() {
       customerName: transferForm.customerName.trim() || 'Khách chuyển khoản',
       senderBank: transferForm.senderBank.trim(),
       serviceName: transferForm.serviceName.trim() || 'Đơn hàng tại quầy',
-      transferContent: transferForm.transferContent.trim() || 'KHACH CHUYEN KHOAN HUE VUONG DUONG',
+      transferContent: transferForm.transferContent.trim() || 'KHACH CHUYEN KHOAN TERAPOS',
       bankRef: transferForm.bankRef.trim() || `FT${Math.floor(1000000000 + Math.random() * 9000000000)}`,
       staffId: activeStaff?.id || 'owner',
       staffName: activeStaff?.name || (u.displayName || 'Chủ cửa hàng'),
@@ -1664,7 +1664,7 @@ export default function App() {
         body: JSON.stringify({
           amount: 179000,
           customerName: 'Khách chuyển khoản Vietcombank',
-          transferContent: 'CK THUOC DONG Y HUE VUONG DUONG',
+          transferContent: 'CK THANH TOAN DON HANG TERAPOS',
         }),
       });
       if (!res.ok) throw new Error('Webhook test failed');
@@ -1879,7 +1879,7 @@ export default function App() {
         setLocalIncomingSwitchReq(req);
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           try {
-            new Notification('Huệ Vương Đường — Yêu cầu đổi tài khoản', {
+            new Notification('TeraPOS — Yêu cầu đổi tài khoản', {
               body: `Tab/Thiết bị khác đang xin phép đổi tài khoản cho ${user.email}`,
             });
           } catch {}
@@ -2212,7 +2212,7 @@ export default function App() {
       accountNumber: settings.accountNumber,
       accountName: settings.accountName,
       amount: 0,
-      addInfo: 'HUE VUONG DUONG',
+      addInfo: (settings.shopName || 'TERAPOS').slice(0, 25),
     });
 
   const bankInfo = VIETQR_BANKS.find((b) => b.id === settings.bankId);
@@ -2221,9 +2221,9 @@ export default function App() {
   if (!authReady) {
     return (
       <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 20 }}>
-        <img src={logoImg} alt="Quản lý bán hàng thông minh" style={{ width: 64, height: 64, borderRadius: 18, boxShadow: 'var(--shadow-sm)' }} />
+        <img src={logoImg} alt="TeraPOS" style={{ width: 64, height: 64, borderRadius: 18, boxShadow: 'var(--shadow-sm)' }} />
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--brand-primary)' }}>
-          Quản lý bán hàng thông minh
+          TeraPOS
         </div>
         <div style={{ fontSize: 13.5, color: 'var(--text-muted)' }}>Đang kiểm tra bảo mật...</div>
       </div>
@@ -2651,7 +2651,7 @@ export default function App() {
         <div className="card" style={{ width: '100%', maxWidth: 430, padding: '26px 22px', textAlign: 'center', boxShadow: 'var(--shadow-md)' }}>
           <img
             src={logoImg}
-            alt="Huệ Vương Đường"
+            alt="TeraPOS"
             style={{ width: 64, height: 64, borderRadius: 18, objectFit: 'cover', boxShadow: 'var(--shadow-sm)', marginBottom: 12 }}
           />
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 25, fontWeight: 700, color: 'var(--brand-primary)', margin: '0 0 6px' }}>
@@ -3498,7 +3498,7 @@ export default function App() {
             {shopQRUrl && (
               <img
                 src={shopQRUrl}
-                alt="QR Huệ Vương Đường"
+                alt={`QR ${settings.shopName || 'TeraPOS'}`}
                 style={{ width: '100%', maxWidth: 260, borderRadius: 14, background: '#fff', padding: 8, boxShadow: 'var(--shadow-sm)' }}
               />
             )}

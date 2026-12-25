@@ -27,7 +27,7 @@ const SAMPLE_MESSAGES = [
   },
   {
     label: 'MB Bank',
-    text: 'MBBank: TK +1,200,000VND luc 21/12 09:05. ND: LE THU HA chuyen khoan Hue Vuong Duong',
+    text: 'MBBank: TK +1,200,000VND luc 21/12 09:05. ND: LE THU HA chuyen khoan TeraPOS',
   },
 ];
 

@@ -100,6 +100,32 @@ const pgPool = rawDatabaseUrl
   : null;
 let pgReady = false;
 
+function migrateLegacyBrandDefaults(dbData) {
+  let changed = false;
+  if (dbData && dbData.shops && typeof dbData.shops === 'object') {
+    for (const shop of Object.values(dbData.shops)) {
+      if (!shop || !shop.settings) continue;
+      if (shop.settings.shopName === 'Quản lý bán hàng thông minh' || shop.settings.shopName === 'Test Clean 6e9') {
+        shop.settings.shopName = 'TeraPOS';
+        changed = true;
+      }
+      if (shop.settings.slogan === 'Giải pháp bán hàng, kho vận & tài chính toàn diện') {
+        shop.settings.slogan = 'Smart Retail • Quản trị tinh gọn';
+        changed = true;
+      }
+    }
+  }
+  if (dbData && dbData.users && typeof dbData.users === 'object') {
+    for (const u of Object.values(dbData.users)) {
+      if (u && u.displayName === 'Test Clean 6e9') {
+        u.displayName = 'TeraPOS';
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 async function initPgPersistence() {
   if (!pgPool) return;
   try {
@@ -118,10 +144,18 @@ async function initPgPersistence() {
     }
     const res = await pgPool.query('SELECT data FROM hvd_kv WHERE id = $1', ['main']);
     if (res.rows[0]?.data) {
-      fs.writeFileSync(DB_FILE, JSON.stringify(res.rows[0].data, null, 2), 'utf8');
+      const hydrated = res.rows[0].data;
+      const migrated = migrateLegacyBrandDefaults(hydrated);
+      fs.writeFileSync(DB_FILE, JSON.stringify(hydrated, null, 2), 'utf8');
+      if (migrated) {
+        await pgPool.query('INSERT INTO hvd_kv (id, data, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', hydrated]);
+        console.log('Migrated legacy default/test brand names to TeraPOS in PostgreSQL.');
+      }
       console.log('Hydrated db.json from PostgreSQL.');
     } else if (fs.existsSync(DB_FILE)) {
       const initial = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      migrateLegacyBrandDefaults(initial);
+      fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf8');
       await pgPool.query('INSERT INTO hvd_kv (id, data, updated_at) VALUES ($1, $2, NOW()) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()', ['main', initial]);
       console.log('Seeded PostgreSQL hvd_kv from local db.json.');
     } else {
@@ -2189,7 +2223,7 @@ const port = Number(process.env.PORT) || 8080;
 const host = process.env.HOST || '0.0.0.0';
 initPgPersistence().finally(() => {
   app.listen(port, host, () => {
-    console.log(`Hue Vuong Duong server listening on http://localhost:${port}`);
+    console.log(`TeraPOS server listening on http://localhost:${port}`);
     const nets = os.networkInterfaces();
     for (const name of Object.keys(nets)) {
       for (const net of nets[name] || []) {

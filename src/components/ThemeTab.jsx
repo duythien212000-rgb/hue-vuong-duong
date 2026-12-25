@@ -171,7 +171,7 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
                 className="form-input"
                 value={brandForm.slogan}
                 onChange={(e) => setBrandForm((p) => ({ ...p, slogan: e.target.value }))}
-                placeholder="VD: Giải pháp bán hàng, kho vận & tài chính toàn diện"
+                placeholder="VD: Smart Retail • Quản trị tinh gọn"
               />
             </div>
 
@@ -192,7 +192,7 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
                     {brandForm.shopName || 'TeraPOS'}
                   </div>
                   <div style={{ fontSize: 11.5, fontStyle: 'italic', color: 'var(--brand-accent)' }}>
-                    {brandForm.slogan || 'Giải pháp bán hàng, kho vận & tài chính toàn diện'}
+                    {brandForm.slogan || 'Smart Retail • Quản trị tinh gọn'}
                   </div>
                 </div>
               </div>

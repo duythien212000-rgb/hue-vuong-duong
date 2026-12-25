@@ -9,9 +9,9 @@
   "theme_color": "#182537",
   "icons": [
     {
-      "src": "/logo.jpg",
-      "sizes": "512x512",
-      "type": "image/jpeg",
+      "src": "/terapos-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
