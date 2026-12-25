@@ -347,7 +347,7 @@ export default function ErpProTab({
     const itemName = tr?.serviceName || 'Đơn hàng tại quầy';
     const totalAmount = Number(tr?.amount) || 0;
     const taxCode = eInvForm.taxCode || '0109999999';
-    const shopName = settings?.shopName || 'Quản lý bán hàng thông minh';
+    const shopName = settings?.shopName || 'TeraPOS';
 
     if (mode === 'xml') {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>

@@ -748,7 +748,7 @@ export default function OmnichannelChatTab({
                         <input
                           className="form-input"
                           required
-                          placeholder={pf === 'facebook' ? 'VD: Huệ Vương Đường Official' : `VD: Gian hàng ${pm.label} của bạn`}
+                          placeholder={pf === 'facebook' ? 'VD: TeraPOS Official' : `VD: Gian hàng ${pm.label} của bạn`}
                           value={connectForm.pageName}
                           onChange={(e) => setConnectForm({ ...connectForm, pageName: e.target.value })}
                         />

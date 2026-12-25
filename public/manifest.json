@@ -1,12 +1,12 @@
 {
-  "name": "Quản lý bán hàng thông minh",
-  "short_name": "Bán hàng TM",
-  "description": "Ứng dụng Quản lý bán hàng thông minh — bán hàng đa kênh, quản lý kho lô/HSD, VietQR tự động, vận chuyển và đối soát tài chính.",
+  "name": "TeraPOS",
+  "short_name": "TeraPOS",
+  "description": "TeraPOS — Nền tảng quản lý bán hàng đa kênh, POS, kho vận & tài chính thông minh.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FAF7F2",
-  "theme_color": "#2B5B32",
+  "background_color": "#F4F6F8",
+  "theme_color": "#182537",
   "icons": [
     {
       "src": "/logo.jpg",

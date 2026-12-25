@@ -189,7 +189,7 @@ export default function ThemeTab({ settings, defaultLogo, onSaveSettings }) {
                 <img src={previewLogo} alt="" style={{ width: 34, height: 34, borderRadius: 9, objectFit: 'cover' }} />
                 <div>
                   <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--brand-primary)' }}>
-                    {brandForm.shopName || 'Quản lý bán hàng thông minh'}
+                    {brandForm.shopName || 'TeraPOS'}
                   </div>
                   <div style={{ fontSize: 11.5, fontStyle: 'italic', color: 'var(--brand-accent)' }}>
                     {brandForm.slogan || 'Giải pháp bán hàng, kho vận & tài chính toàn diện'}

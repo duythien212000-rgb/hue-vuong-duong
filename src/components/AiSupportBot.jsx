@@ -412,7 +412,7 @@ const KNOWLEDGE_BASE = [
     tokens: ['gia', 'goi', 'nang', 'cap', 'han', 'dung', 'thu', 'phi', 'thang'],
     targetTab: null,
     answer:
-      'Bảng giá phần mềm **Quản lý bán hàng thông minh**:\n' +
+      'Bảng giá phần mềm **TeraPOS**:\n' +
       '• **Dùng thử Pro**: Miễn phí 14 ngày đầu.\n' +
       '• **Gói Cơ Bản**: **99.000đ/tháng** (POS, Kho Lô/HSD, VietQR, Đọc tin CK, CRM).\n' +
       '• **Gói Pro (Toàn năng)**: **199.000đ/tháng** (Thêm Nhân sự, 4 hãng ship, Đa chi nhánh, HĐĐT TT78).\n' +
@@ -453,7 +453,7 @@ function resolveBotAnswer(question, activeTab, lastBotTopicId = null, isStaffShi
     return {
       topicId: null,
       text:
-        `Xin chào! Mình là **Trợ lý Robot AI** của app **Quản lý bán hàng thông minh** 🤖✨\n` +
+        `Xin chào! Mình là **Trợ lý Robot AI** của app **TeraPOS** 🤖✨\n` +
         `Bạn đang ở mục **${TAB_LABELS[activeTab] || 'Trang chính'}**. Bạn muốn hỏi cách điền thông tin, cài đặt hay thuật ngữ nào (VD: *COD là sao*, *đọc tn tự động*, *sửa logo*...) cứ nhắn mình nhé!`,
       targetTab: null,
     };

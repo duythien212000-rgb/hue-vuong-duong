@@ -1211,7 +1211,7 @@ export default function ShippingTab({
               {shipments.filter((s) => selectedIds.includes(s.id)).map((s) => (
                 <div key={s.id} style={{ border: '1.5px solid #333', borderRadius: 8, padding: 10, fontSize: 12, background: '#fff' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px dashed #999', paddingBottom: 4, marginBottom: 6 }}>
-                    <strong>{settings.shopName || 'Quản lý bán hàng thông minh'}</strong>
+                    <strong>{settings.shopName || 'TeraPOS'}</strong>
                     <span>{s.carrier || 'GHTK'} • {s.trackingCode}</span>
                   </div>
                   <div><strong>Người nhận:</strong> {s.customerName} — {s.customerPhone}</div>

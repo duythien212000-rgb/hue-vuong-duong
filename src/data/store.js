@@ -178,8 +178,8 @@ export const EXPENSE_CATEGORIES = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  shopName: 'Quản lý bán hàng thông minh',
-  slogan: 'Giải pháp bán hàng, kho vận & tài chính toàn diện',
+  shopName: 'TeraPOS',
+  slogan: 'Smart Retail • Quản trị tinh gọn',
   bankId: '',
   accountNumber: '',
   accountName: '',
@@ -646,7 +646,7 @@ export function printReceiptWindow({
     @media print { .no-print { display: none; } body { padding: 0; } }
   </style></head>
   <body>
-    ${showLogo ? `<h2>${shopName || 'Quản lý bán hàng thông minh'}</h2>` : ''}
+    ${showLogo ? `<h2>${shopName || 'TeraPOS'}</h2>` : ''}
     ${showLogo && slogan ? `<p style="font-size:0.88em;color:#475569">${slogan}</p>` : ''}
     ${showAddress && (address || phone) ? `<p style="font-size:0.85em;color:#475569">${[address, phone].filter(Boolean).join(' • ')}</p>` : ''}
     <h1 style="font-size:1.15em;margin:8px 0 4px;letter-spacing:0.03em">${receiptTitle}</h1>
@@ -676,7 +676,7 @@ export function printReceiptWindow({
   return true;
 }
 
-export function printBatchShippingLabels(shipments = [], shopName = 'Quản lý bán hàng thông minh') {
+export function printBatchShippingLabels(shipments = [], shopName = 'TeraPOS') {
   if (!shipments.length) return false;
   const win = window.open('', '_blank', 'width=860,height=760');
   if (!win) return false;
@@ -701,7 +701,7 @@ export function printBatchShippingLabels(shipments = [], shopName = 'Quản lý 
   return true;
 }
 
-export function printHandoverManifest(shipments = [], shopName = 'Quản lý bán hàng thông minh') {
+export function printHandoverManifest(shipments = [], shopName = 'TeraPOS') {
   if (!shipments.length) return false;
   const win = window.open('', '_blank', 'width=900,height=780');
   if (!win) return false;

@@ -860,7 +860,7 @@ app.post('/api/security/send-switch-otp', async (req, res) => {
         return res.status(401).json({ ok: false, error: 'Phiên đăng nhập không hợp lệ.' });
       }
     }
-    const shopName = String(req.body?.shopName || 'Quản lý bán hàng thông minh').trim();
+    const shopName = String(req.body?.shopName || 'TeraPOS').trim();
     if (!email || !email.includes('@')) {
       return res.status(400).json({ ok: false, error: 'Email không hợp lệ.' });
     }
@@ -1416,7 +1416,7 @@ app.post('/api/shipping/quote', async (req, res) => {
 // Real carrier order creation proxy (GHTK / GHN)
 app.post('/api/shipping/push-order', async (req, res) => {
   try {
-    const { carrier, shipment = {}, tokens = {}, shopName = 'Huệ Vương Đường' } = req.body || {};
+    const { carrier, shipment = {}, tokens = {}, shopName = 'TeraPOS' } = req.body || {};
     if (carrier === 'GHTK') {
       if (!tokens.ghtkToken) {
         return res.status(400).json({ ok: false, error: 'Chưa nhập API Token GHTK trong Kết nối Hãng ship.' });
@@ -1595,7 +1595,7 @@ app.post('/api/ai-support', async (req, res) => {
     const imageDataUrl = String(req.body?.image || '');
 
     const systemPrompt =
-      'Bạn là Trợ lý Robot AI thân thiện của phần mềm "Quản lý bán hàng thông minh" (đa ngành nghề). ' +
+      'Bạn là Trợ lý Robot AI thân thiện của phần mềm "TeraPOS" (đa ngành nghề). ' +
       'Trả lời ngắn gọn, rõ ràng từng bước bằng tiếng Việt, dùng gạch đầu dòng dễ hiểu. ' +
       (isStaffShift
         ? 'QUAN TRỌNG: Người dùng đang ở trong CA NHÂN VIÊN. Tuyệt đối KHÔNG đề cập, giải thích hay hướng dẫn về giá vốn, giá nhập, lãi/lỗ, mã PIN, mật khẩu chủ, cài đặt ngân hàng, webhook secret hay quyền chủ cửa hàng.'

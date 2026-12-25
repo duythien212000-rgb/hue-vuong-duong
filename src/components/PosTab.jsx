@@ -1531,7 +1531,7 @@ export default function PosTab({
               {(settings.customQrImage || qrUrl) && (
                 <img
                   src={settings.customQrImage || qrUrl}
-                  alt="VietQR Huệ Vương Đường"
+                  alt="VietQR TeraPOS"
                   style={{ width: '100%', maxWidth: 250, borderRadius: 12, background: '#fff', padding: 8, boxShadow: 'var(--shadow-sm)' }}
                 />
               )}
@@ -1847,7 +1847,7 @@ export default function PosTab({
               <div style={{ background: '#fff', border: '1px dashed var(--border-strong)', borderRadius: 10, padding: 14, fontSize: 12.5, color: '#0F172A' }}>
                 {settings.printLogoOnReceipt !== false && (
                   <>
-                    <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{settings.shopName || 'Quản lý bán hàng thông minh'}</div>
+                    <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 15 }}>{settings.shopName || 'TeraPOS'}</div>
                     {settings.slogan && <div style={{ textAlign: 'center', fontSize: 11.5, color: '#475569', marginBottom: 4 }}>{settings.slogan}</div>}
                   </>
                 )}

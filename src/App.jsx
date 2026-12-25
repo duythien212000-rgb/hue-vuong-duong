@@ -798,7 +798,7 @@ export default function App() {
 
   const ensureSignedIn = async () => {
     if (!isFirebaseConfigured) {
-      return user || { uid: 'demo-local', displayName: 'Quản lý bán hàng thông minh (Xem thử)' };
+      return user || { uid: 'demo-local', displayName: 'TeraPOS (Xem thử)' };
     }
     if (auth.currentUser) return auth.currentUser;
     try {
@@ -2245,7 +2245,7 @@ export default function App() {
         <div className="card" style={{ width: '100%', maxWidth: 420, padding: '28px 24px', textAlign: 'center', boxShadow: 'var(--shadow-md)' }}>
           <img
             src={logoImg}
-            alt="Quản lý bán hàng thông minh"
+            alt="TeraPOS"
             style={{ width: 72, height: 72, borderRadius: 20, objectFit: 'cover', boxShadow: 'var(--shadow-sm)', marginBottom: 14 }}
           />
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 30, fontWeight: 700, color: 'var(--brand-primary)', margin: '0 0 4px' }}>
@@ -2271,7 +2271,7 @@ export default function App() {
           >
             <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
-              <strong>Bảo mật riêng tư:</strong> Vui lòng đăng nhập bằng tài khoản của chủ cửa hàng (Email hoặc Số điện thoại) để xem sổ tiền chuyển khoản và quản lý dược liệu.
+              <strong>Bảo mật riêng tư:</strong> Vui lòng đăng nhập bằng tài khoản của chủ cửa hàng (Email hoặc Số điện thoại) để xem sổ thu chi, quản lý kho hàng &amp; đơn bán hàng.
             </div>
           </div>
 
@@ -2625,7 +2625,7 @@ export default function App() {
             }}
           >
             <div style={{ fontWeight: 700, color: 'var(--brand-primary)', marginBottom: 4 }}>
-              Bảng giá Phần mềm Quản lý bán hàng thông minh
+              Bảng giá Phần mềm TeraPOS
             </div>
             <div>• <strong>Dùng thử Pro:</strong> Miễn phí 14 ngày đầu</div>
             <div>• <strong>Gói Cơ Bản:</strong> 99.000đ/tháng (POS, Kho Lô/HSD, VietQR, CRM)</div>
