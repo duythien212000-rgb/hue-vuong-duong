@@ -3200,6 +3200,8 @@ export default function App() {
             supplies={supplies}
             shipments={shipments}
             customers={customers}
+            staff={staff}
+            hideCost={hideCost}
           />
         )}
         {activeTab === 'erp' && (
