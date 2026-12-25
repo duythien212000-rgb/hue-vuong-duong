@@ -104,13 +104,13 @@ function migrateLegacyBrandDefaults(dbData) {
   let changed = false;
   if (dbData && dbData.shops && typeof dbData.shops === 'object') {
     for (const shop of Object.values(dbData.shops)) {
-      if (!shop || !shop.settings) continue;
-      if (shop.settings.shopName === 'Quản lý bán hàng thông minh' || shop.settings.shopName === 'Test Clean 6e9') {
-        shop.settings.shopName = 'TeraPOS';
+      if (!shop || typeof shop !== 'object') continue;
+      if (shop.shopName === 'Quản lý bán hàng thông minh' || shop.shopName === 'Test Clean 6e9') {
+        shop.shopName = 'TeraPOS';
         changed = true;
       }
-      if (shop.settings.slogan === 'Giải pháp bán hàng, kho vận & tài chính toàn diện') {
-        shop.settings.slogan = 'Smart Retail • Quản trị tinh gọn';
+      if (shop.slogan === 'Giải pháp bán hàng, kho vận & tài chính toàn diện') {
+        shop.slogan = 'Smart Retail • Quản trị tinh gọn';
         changed = true;
       }
     }
