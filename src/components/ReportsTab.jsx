@@ -2,8 +2,12 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  Calendar,
+  ChevronDown,
   Clock,
   Download,
+  Maximize2,
+  Minimize2,
   Package,
   RotateCcw,
   ShoppingBag,
@@ -22,6 +26,85 @@ import {
   TimeSeriesCompareChart,
 } from './AnalyticsCharts';
 
+const DATE_PRESETS = [
+  { id: 'today', label: 'Hôm nay' },
+  { id: 'yesterday', label: 'Hôm qua' },
+  { id: '7d', label: '7 ngày qua' },
+  { id: '30d', label: '30 ngày qua' },
+  { id: '90d', label: '90 ngày qua' },
+  { id: 'last_week', label: 'Tuần trước' },
+  { id: 'this_week', label: 'Tuần này' },
+  { id: 'last_month', label: 'Tháng trước' },
+  { id: 'this_month', label: 'Tháng này' },
+  { id: 'last_year', label: 'Năm trước' },
+  { id: 'this_year', label: 'Năm nay' },
+  { id: 'all', label: 'Toàn thời gian' },
+];
+
+function fmtDMY(ms) {
+  const d = new Date(ms);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${d.getFullYear()}`;
+}
+
+function fmtDM(ms) {
+  const d = new Date(ms);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}`;
+}
+
+function resolveRangeBounds(preset, customFrom, customTo) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  const endToday = new Date(y, m, d, 23, 59, 59, 999).getTime();
+  const startToday = new Date(y, m, d, 0, 0, 0, 0).getTime();
+
+  let start = startToday - 29 * 86400000;
+  let end = endToday;
+
+  if (preset === 'today') {
+    start = startToday;
+  } else if (preset === 'yesterday') {
+    start = startToday - 86400000;
+    end = startToday - 1;
+  } else if (preset === '7d') {
+    start = startToday - 6 * 86400000;
+  } else if (preset === '30d') {
+    start = startToday - 29 * 86400000;
+  } else if (preset === '90d') {
+    start = startToday - 89 * 86400000;
+  } else if (preset === 'this_week') {
+    const dow = (now.getDay() + 6) % 7; // Mon = 0
+    start = startToday - dow * 86400000;
+  } else if (preset === 'last_week') {
+    const dow = (now.getDay() + 6) % 7;
+    end = startToday - dow * 86400000 - 1;
+    start = end + 1 - 7 * 86400000;
+  } else if (preset === 'this_month') {
+    start = new Date(y, m, 1, 0, 0, 0, 0).getTime();
+  } else if (preset === 'last_month') {
+    start = new Date(y, m - 1, 1, 0, 0, 0, 0).getTime();
+    end = new Date(y, m, 1, 0, 0, 0, 0).getTime() - 1;
+  } else if (preset === 'this_year') {
+    start = new Date(y, 0, 1, 0, 0, 0, 0).getTime();
+  } else if (preset === 'last_year') {
+    start = new Date(y - 1, 0, 1, 0, 0, 0, 0).getTime();
+    end = new Date(y, 0, 1, 0, 0, 0, 0).getTime() - 1;
+  } else if (preset === 'all') {
+    start = new Date(y - 2, 0, 1, 0, 0, 0, 0).getTime();
+  } else if (preset === 'custom') {
+    const f = customFrom ? new Date(`${customFrom}T00:00:00`).getTime() : startToday - 29 * 86400000;
+    const t = customTo ? new Date(`${customTo}T23:59:59`).getTime() : endToday;
+    start = Math.min(f, t);
+    end = Math.max(f, t);
+  }
+  return { start, end };
+}
+
 function pctDelta(cur, prev) {
   if (!prev || prev === 0) return cur > 0 ? 100 : 0;
   return Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
@@ -37,66 +120,70 @@ export default function ReportsTab({
   hideCost = false,
 }) {
   const [subTab, setSubTab] = useState('overview'); // 'overview' | 'sales_staff' | 'profit' | 'inventory' | 'returns' | 'customers'
-  const [range, setRange] = useState('30d'); // 'today' | '7d' | '30d' | 'all'
-  const [comparePrev, setComparePrev] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
 
-  // Interactive chart modes matching & beating Sapo (Wave / Clustered Bar / Donut Pie)
-  const [mainChartMode, setMainChartMode] = useState('bar'); // 'wave' | 'bar' | 'pie'
-  const [compareTarget, setCompareTarget] = useState('prev'); // 'prev' | 'expense'
-  const [channelChartMode, setChannelChartMode] = useState('pie'); // 'pie' | 'bar'
-  const [staffChartMode, setStaffChartMode] = useState('pie'); // 'pie' | 'bar'
-  const [hourChartMode, setHourChartMode] = useState('bar'); // 'bar' | 'pie'
-  const [profitChartMode, setProfitChartMode] = useState('pie'); // 'pie' | 'bar'
-  const [carrierChartMode, setCarrierChartMode] = useState('pie'); // 'pie' | 'bar'
+  // Sapo-style Date Range Popover State
+  const [rangePreset, setRangePreset] = useState('30d');
+  const [customFrom, setCustomFrom] = useState(() => new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10));
+  const [customTo, setCustomTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [draftPreset, setDraftPreset] = useState('30d');
+  const [draftFrom, setDraftFrom] = useState(() => new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10));
+  const [draftTo, setDraftTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dateMenuOpen, setDateMenuOpen] = useState(false);
+
+  // Sapo Comparison Mode: 'prev' | 'yoy' | 'expense' | 'none'
+  const [compareMode, setCompareMode] = useState('prev');
+
+  // Interactive chart modes (Wave / Clustered Bar / Donut Pie)
+  const [mainChartMode, setMainChartMode] = useState('bar'); // 'bar' | 'wave' | 'pie'
+  const [channelChartMode, setChannelChartMode] = useState('pie');
+  const [staffChartMode, setStaffChartMode] = useState('pie');
+  const [hourChartMode, setHourChartMode] = useState('bar');
+  const [profitChartMode, setProfitChartMode] = useState('pie');
+  const [carrierChartMode, setCarrierChartMode] = useState('pie');
+
+  const bounds = useMemo(() => {
+    const curB = resolveRangeBounds(rangePreset, customFrom, customTo);
+    const span = Math.max(86400000, curB.end - curB.start + 1);
+    let compStart = curB.start - span;
+    let compEnd = curB.start - 1;
+    if (compareMode === 'yoy') {
+      const sD = new Date(curB.start);
+      const eD = new Date(curB.end);
+      compStart = new Date(sD.getFullYear() - 1, sD.getMonth(), sD.getDate(), 0, 0, 0, 0).getTime();
+      compEnd = new Date(eD.getFullYear() - 1, eD.getMonth(), eD.getDate(), 23, 59, 59, 999).getTime();
+    }
+    return { ...curB, compStart, compEnd };
+  }, [rangePreset, customFrom, customTo, compareMode]);
+
+  const activeRangeLabel = useMemo(() => {
+    if (rangePreset === 'all') return 'Toàn thời gian';
+    const found = DATE_PRESETS.find((p) => p.id === rangePreset);
+    const base = found ? found.label : 'Tùy chọn';
+    return `${base} (${fmtDM(bounds.start)} - ${fmtDMY(bounds.end)})`;
+  }, [rangePreset, bounds]);
 
   const { cur, prev } = useMemo(() => {
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    let curStart = 0;
-    let prevStart = 0;
-    let prevEnd = 0;
-
-    if (range === 'today') {
-      curStart = startOfToday;
-      prevStart = startOfToday - 86400000;
-      prevEnd = startOfToday;
-    } else if (range === '7d') {
-      curStart = Date.now() - 7 * 86400000;
-      prevStart = Date.now() - 14 * 86400000;
-      prevEnd = curStart;
-    } else if (range === '30d') {
-      curStart = Date.now() - 30 * 86400000;
-      prevStart = Date.now() - 60 * 86400000;
-      prevEnd = curStart;
-    }
-
-    const inCur = (iso) => {
-      if (range === 'all') return true;
+    const inWin = (iso, s, e) => {
+      if (rangePreset === 'all' && s === bounds.start) return true;
       const t = iso ? new Date(iso).getTime() : 0;
-      return t >= curStart;
+      return t >= s && t <= e;
     };
-    const inPrev = (iso) => {
-      if (range === 'all') return false;
-      const t = iso ? new Date(iso).getTime() : 0;
-      return t >= prevStart && t < prevEnd;
-    };
-
     const validTr = transfers.filter((x) => x.source !== 'fund_transfer');
     const validEx = expenses.filter((x) => x.source !== 'fund_transfer');
-
     return {
       cur: {
-        tr: validTr.filter((x) => inCur(x.createdAt)),
-        ex: validEx.filter((x) => inCur(x.createdAt)),
-        sh: shipments.filter((x) => inCur(x.createdAt)),
+        tr: validTr.filter((x) => inWin(x.createdAt, bounds.start, bounds.end)),
+        ex: validEx.filter((x) => inWin(x.createdAt, bounds.start, bounds.end)),
+        sh: shipments.filter((x) => inWin(x.createdAt, bounds.start, bounds.end)),
       },
       prev: {
-        tr: validTr.filter((x) => inPrev(x.createdAt)),
-        ex: validEx.filter((x) => inPrev(x.createdAt)),
-        sh: shipments.filter((x) => inPrev(x.createdAt)),
+        tr: validTr.filter((x) => inWin(x.createdAt, bounds.compStart, bounds.compEnd)),
+        ex: validEx.filter((x) => inWin(x.createdAt, bounds.compStart, bounds.compEnd)),
+        sh: shipments.filter((x) => inWin(x.createdAt, bounds.compStart, bounds.compEnd)),
       },
     };
-  }, [transfers, expenses, shipments, range]);
+  }, [transfers, expenses, shipments, bounds, rangePreset]);
 
   const metrics = useMemo(() => {
     const calcPeriod = (bucket) => {
@@ -125,36 +212,67 @@ export default function ReportsTab({
     };
   }, [cur, prev, supplies]);
 
-  // 14-day comparison series: primary = Current period revenue; secondary = Prior 14d OR Daily Expenses
-  const dailySeries = useMemo(() => {
-    const days = [];
-    const now = new Date();
-    const matchDay = (iso, targetDate) => {
-      if (!iso) return false;
-      const x = new Date(iso);
-      return x.getDate() === targetDate.getDate() && x.getMonth() === targetDate.getMonth() && x.getFullYear() === targetDate.getFullYear();
-    };
-    for (let i = 13; i >= 0; i--) {
-      const dCur = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-      const dPrev = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i - 14);
-      const label = `${dCur.getDate()}/${dCur.getMonth() + 1}`;
-      const incCur = transfers
-        .filter((t) => t.source !== 'fund_transfer' && matchDay(t.createdAt, dCur))
-        .reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
-      const incPrev = transfers
-        .filter((t) => t.source !== 'fund_transfer' && matchDay(t.createdAt, dPrev))
-        .reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
-      const expCur = expenses
-        .filter((e) => e.source !== 'fund_transfer' && matchDay(e.createdAt, dCur))
-        .reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      days.push({
-        label,
-        primary: incCur,
-        secondary: compareTarget === 'expense' ? expCur : incPrev,
-      });
+  // Dynamic adaptive comparison series matching exact selected date window
+  const chartSeries = useMemo(() => {
+    const daysSpan = Math.max(1, Math.round((bounds.end - bounds.start) / 86400000));
+    const bucketList = [];
+
+    if (daysSpan <= 2) {
+      // Hourly blocks for Today / Yesterday
+      for (let h = 0; h < 24; h += 4) {
+        const label = `${String(h).padStart(2, '0')}–${String(h + 4).padStart(2, '0')}h`;
+        const bStart = bounds.start + h * 3600000;
+        const bEnd = bStart + 4 * 3600000 - 1;
+        const cStart = bounds.compStart + h * 3600000;
+        const cEnd = cStart + 4 * 3600000 - 1;
+        const pri = cur.tr.filter((t) => { const x = new Date(t.createdAt).getTime(); return x >= bStart && x <= bEnd; }).reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
+        const sec = compareMode === 'expense'
+          ? cur.ex.filter((e) => { const x = new Date(e.createdAt).getTime(); return x >= bStart && x <= bEnd; }).reduce((s, e) => s + (Number(e.amount) || 0), 0)
+          : prev.tr.filter((t) => { const x = new Date(t.createdAt).getTime(); return x >= cStart && x <= cEnd; }).reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
+        bucketList.push({ label, primary: pri, secondary: sec });
+      }
+      return bucketList;
     }
-    return days;
-  }, [transfers, expenses, compareTarget]);
+
+    if (daysSpan <= 35) {
+      // Daily buckets (up to last 14–31 days of window)
+      const count = Math.min(31, daysSpan);
+      const loopStart = bounds.end + 1 - count * 86400000;
+      const compLoopStart = bounds.compEnd + 1 - count * 86400000;
+      for (let i = 0; i < count; i++) {
+        const bStart = loopStart + i * 86400000;
+        const bEnd = bStart + 86400000 - 1;
+        const cStart = compLoopStart + i * 86400000;
+        const cEnd = cStart + 86400000 - 1;
+        const dObj = new Date(bStart);
+        const label = `${dObj.getDate()}/${dObj.getMonth() + 1}`;
+        const pri = cur.tr.filter((t) => { const x = new Date(t.createdAt).getTime(); return x >= bStart && x <= bEnd; }).reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
+        const sec = compareMode === 'expense'
+          ? cur.ex.filter((e) => { const x = new Date(e.createdAt).getTime(); return x >= bStart && x <= bEnd; }).reduce((s, e) => s + (Number(e.amount) || 0), 0)
+          : prev.tr.filter((t) => { const x = new Date(t.createdAt).getTime(); return x >= cStart && x <= cEnd; }).reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
+        bucketList.push({ label, primary: pri, secondary: sec });
+      }
+      // Show last 14 bars/points cleanly so desktop SVG never crowds
+      return bucketList.slice(-14);
+    }
+
+    // Monthly buckets for 90d / This Year / Last Year / All Time
+    const stepMs = (bounds.end - bounds.start + 1) / 12;
+    for (let i = 0; i < 12; i++) {
+      const bStart = bounds.start + i * stepMs;
+      const bEnd = bStart + stepMs - 1;
+      const cStart = bounds.compStart + i * stepMs;
+      const cEnd = cStart + stepMs - 1;
+      const dObj = new Date(bStart);
+      const label = `T${dObj.getMonth() + 1}/${String(dObj.getFullYear()).slice(-2)}`;
+      const pri = cur.tr.filter((t) => { const x = new Date(t.createdAt).getTime(); return x >= bStart && x <= bEnd; }).reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
+      const sec = compareMode === 'expense'
+        ? cur.ex.filter((e) => { const x = new Date(e.createdAt).getTime(); return x >= bStart && x <= bEnd; }).reduce((s, e) => s + (Number(e.amount) || 0), 0)
+        : prev.tr.filter((t) => { const x = new Date(t.createdAt).getTime(); return x >= cStart && x <= cEnd; }).reduce((s, t) => s + Math.max(0, Number(t.amount) || 0), 0);
+      bucketList.push({ label, primary: pri, secondary: sec });
+    }
+    return bucketList;
+  }, [bounds, cur, prev, compareMode]);
 
   const byChannel = useMemo(() => {
     const buckets = {
@@ -326,35 +444,42 @@ export default function ReportsTab({
     URL.revokeObjectURL(url);
   };
 
+  const showCompareBadge = compareMode !== 'none' && compareMode !== 'expense' && rangePreset !== 'all';
+
   return (
-    <div>
-      <div className="page-header">
+    <div
+      style={
+        fullscreen
+          ? {
+              position: 'fixed',
+              inset: 0,
+              zIndex: 90,
+              overflowY: 'auto',
+              background: 'var(--bg-canvas)',
+              padding: '22px 28px 60px',
+            }
+          : undefined
+      }
+    >
+      {/* Header Row with Fullscreen Toggle matching Sapo */}
+      <div className="page-header" style={{ marginBottom: 12 }}>
         <div>
           <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <BarChart3 size={22} color="var(--brand-primary)" /> Trung tâm Báo cáo &amp; Phân tích
+            <BarChart3 size={22} color="var(--brand-primary)" /> Tổng quan báo cáo
           </h2>
           <p className="page-subtitle">
             So sánh đa dạng biểu đồ (Tròn, Cột ghép, Sóng) — doanh thu, nhân viên, lợi nhuận, kho, hoàn hàng &amp; khách hàng
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <select
-            className="form-select"
-            style={{ width: 'auto', padding: '7px 12px', fontSize: 13 }}
-            value={range}
-            onChange={(e) => setRange(e.target.value)}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setFullscreen((v) => !v)}
           >
-            <option value="today">Hôm nay</option>
-            <option value="7d">7 ngày qua</option>
-            <option value="30d">30 ngày qua</option>
-            <option value="all">Toàn thời gian</option>
-          </select>
-          {range !== 'all' && (
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', padding: '6px 10px', borderRadius: 8, background: '#fff', border: '1px solid var(--border-hairline)' }}>
-              <input type="checkbox" checked={comparePrev} onChange={(e) => setComparePrev(e.target.checked)} />
-              So sánh kỳ trước
-            </label>
-          )}
+            {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            {fullscreen ? 'Thu gọn' : 'Xem toàn màn hình'}
+          </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -365,25 +490,194 @@ export default function ReportsTab({
         </div>
       </div>
 
-      {/* 6 Report Navigation Tabs */}
-      <div className="chip-row" style={{ marginBottom: 16 }}>
+      {/* Sapo-style Clean Underline Navigation Tabs */}
+      <div
+        style={{
+          display: 'flex',
+          gap: 4,
+          overflowX: 'auto',
+          borderBottom: '1px solid var(--border-hairline)',
+          marginBottom: 14,
+          scrollbarWidth: 'thin',
+        }}
+      >
         {[
-          { id: 'overview', label: 'Tổng quan báo cáo' },
-          { id: 'sales_staff', label: 'Bán hàng & Nhân viên' },
-          { id: 'profit', label: 'Lợi nhuận & Chi phí' },
+          { id: 'overview', label: 'Tổng quan' },
+          { id: 'sales_staff', label: 'Phân tích bán hàng & NV' },
+          { id: 'profit', label: 'Phân tích doanh thu & Lãi' },
           { id: 'inventory', label: `Kho & Tồn (${supplies.length})` },
           { id: 'returns', label: `Hoàn hàng & Vận chuyển (${cur.sh.length})` },
-          { id: 'customers', label: `Khách hàng (${customers.length})` },
-        ].map((tab) => (
+          { id: 'customers', label: `Phân tích khách hàng (${customers.length})` },
+        ].map((tab) => {
+          const active = subTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id)}
+              style={{
+                border: 'none',
+                borderBottom: active ? '2.5px solid var(--brand-primary)' : '2.5px solid transparent',
+                background: 'transparent',
+                color: active ? 'var(--brand-primary)' : 'var(--text-secondary)',
+                fontWeight: active ? 700 : 500,
+                fontSize: 13.5,
+                padding: '9px 14px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                marginBottom: -1,
+                transition: 'color 0.15s ease',
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Sapo-style Date Range Popover (12 Presets + Custom Dates) + Comparison Dropdown */}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, position: 'relative' }}>
+        <div style={{ position: 'relative' }}>
           <button
-            key={tab.id}
             type="button"
-            className={`chip ${subTab === tab.id ? 'active' : ''}`}
-            onClick={() => setSubTab(tab.id)}
+            onClick={() => {
+              setDraftPreset(rangePreset);
+              setDraftFrom(customFrom);
+              setDraftTo(customTo);
+              setDateMenuOpen((v) => !v);
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 13px',
+              borderRadius: 8,
+              border: dateMenuOpen ? '1.5px solid var(--brand-primary)' : '1px solid var(--border-strong)',
+              background: '#FFFFFF',
+              color: 'var(--text-primary)',
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+              boxShadow: 'var(--shadow-xs)',
+            }}
           >
-            {tab.label}
+            <Calendar size={14} color="var(--brand-primary)" />
+            <span>{activeRangeLabel}</span>
+            <ChevronDown size={14} color="var(--text-muted)" />
           </button>
-        ))}
+
+          {dateMenuOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                left: 0,
+                zIndex: 60,
+                width: 'min(360px, 92vw)',
+                background: '#FFFFFF',
+                border: '1px solid var(--border-hairline)',
+                borderRadius: 12,
+                padding: 14,
+                boxShadow: 'var(--shadow-lg)',
+              }}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+                {DATE_PRESETS.map((p) => {
+                  const sel = draftPreset === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setDraftPreset(p.id)}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: 8,
+                        border: sel ? '1.5px solid var(--brand-primary)' : '1px solid var(--border-hairline)',
+                        background: '#FFFFFF',
+                        color: sel ? 'var(--brand-primary)' : 'var(--text-primary)',
+                        fontWeight: sel ? 700 : 500,
+                        fontSize: 12.5,
+                        cursor: 'pointer',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDraftPreset('custom')}
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  border: draftPreset === 'custom' ? '1.5px solid var(--brand-primary)' : '1px solid var(--border-hairline)',
+                  background: '#FFFFFF',
+                  color: draftPreset === 'custom' ? 'var(--brand-primary)' : 'var(--text-primary)',
+                  fontWeight: draftPreset === 'custom' ? 700 : 500,
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                  marginBottom: 10,
+                }}
+              >
+                Tùy chọn (Từ ngày — Đến ngày)
+              </button>
+
+              {draftPreset === 'custom' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+                  <div>
+                    <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Từ ngày</label>
+                    <input type="date" className="form-input" style={{ padding: '6px 8px', fontSize: 12.5 }} value={draftFrom} onChange={(e) => setDraftFrom(e.target.value)} />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>Đến ngày</label>
+                    <input type="date" className="form-input" style={{ padding: '6px 8px', fontSize: 12.5 }} value={draftTo} onChange={(e) => setDraftTo(e.target.value)} />
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={() => setDateMenuOpen(false)}>
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ flex: 2 }}
+                  onClick={() => {
+                    setRangePreset(draftPreset);
+                    setCustomFrom(draftFrom);
+                    setCustomTo(draftTo);
+                    setDateMenuOpen(false);
+                  }}
+                >
+                  Lọc
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <select
+          className="form-select"
+          style={{ width: 'auto', padding: '8px 12px', fontSize: 13, fontWeight: 600 }}
+          value={compareMode}
+          onChange={(e) => setCompareMode(e.target.value)}
+        >
+          <option value="prev">So với: Kỳ liền trước</option>
+          <option value="yoy">So với: Cùng kỳ năm trước</option>
+          <option value="expense">So với: Chi phí cùng kỳ</option>
+          <option value="none">Không so sánh</option>
+        </select>
+
+        {compareMode !== 'none' && compareMode !== 'expense' && rangePreset !== 'all' && (
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+            Kỳ đối chiếu: <strong>{fmtDM(bounds.compStart)} – {fmtDMY(bounds.compEnd)}</strong>
+          </span>
+        )}
       </div>
 
       {/* Top 4 KPI Cards with Period Delta */}
@@ -391,7 +685,7 @@ export default function ReportsTab({
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Wallet size={14} color="var(--brand-primary)" /> Doanh thu thuần</span>
-            {comparePrev && range !== 'all' && (
+            {showCompareBadge && (
               <span className={`badge ${metrics.revDelta >= 0 ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: 10.5 }}>
                 {metrics.revDelta >= 0 ? `+${metrics.revDelta}%` : `${metrics.revDelta}%`}
               </span>
@@ -404,8 +698,8 @@ export default function ReportsTab({
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><TrendingUp size={14} color="var(--success)" /> {hideCost ? 'Đơn hoàn tất' : `Lãi gộp (${metrics.margin}%)`}</span>
-            {!hideCost && comparePrev && range !== 'all' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><TrendingUp size={14} color="var(--success)" /> {hideCost ? 'Đơn hoàn tất' : `Lợi nhuận gộp (${metrics.margin}%)`}</span>
+            {!hideCost && showCompareBadge && (
               <span className={`badge ${metrics.profitDelta >= 0 ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: 10.5 }}>
                 {metrics.profitDelta >= 0 ? `+${metrics.profitDelta}%` : `${metrics.profitDelta}%`}
               </span>
@@ -418,8 +712,8 @@ export default function ReportsTab({
 
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><ShoppingBag size={14} color="#8B5CF6" /> Số đơn hàng</span>
-            {comparePrev && range !== 'all' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><ShoppingBag size={14} color="#8B5CF6" /> Đơn hàng</span>
+            {showCompareBadge && (
               <span className={`badge ${metrics.countDelta >= 0 ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: 10.5 }}>
                 {metrics.countDelta >= 0 ? `+${metrics.countDelta}%` : `${metrics.countDelta}%`}
               </span>
@@ -440,40 +734,29 @@ export default function ReportsTab({
         </div>
       </div>
 
-      {/* Tab 1: Overview Multi-Chart Comparison (Wave / Clustered Bar / Donut Pie) */}
+      {/* Tab 1: Overview Multi-Chart Comparison */}
       {subTab === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>
-                  Biểu đồ So sánh Doanh thu 14 ngày gần nhất
+                  Doanh thu theo thời gian ({activeRangeLabel})
                 </h3>
                 <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Chạm/rê chuột vào biểu đồ để xem đối chiếu chi tiết từng ngày • Chuyển đổi Sóng / Cột / Tròn
+                  Chạm/rê chuột xem số liệu • Đổi ngay giữa Cột ghép, Sóng (nét đứt) &amp; Tròn
                 </span>
               </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select
-                  className="form-select"
-                  style={{ width: 'auto', padding: '5px 10px', fontSize: 12 }}
-                  value={compareTarget}
-                  onChange={(e) => setCompareTarget(e.target.value)}
-                >
-                  <option value="prev">So sánh Kỳ trước</option>
-                  <option value="expense">So sánh Thu vs Chi</option>
-                </select>
-                <ChartModeToggle value={mainChartMode} onChange={setMainChartMode} modes={['bar', 'wave', 'pie']} />
-              </div>
+              <ChartModeToggle value={mainChartMode} onChange={setMainChartMode} modes={['bar', 'wave', 'pie']} />
             </div>
             <TimeSeriesCompareChart
-              days={dailySeries}
+              days={chartSeries}
               mode={mainChartMode}
-              primaryLabel="Doanh thu 14 ngày nay"
-              secondaryLabel={compareTarget === 'expense' ? 'Chi phí 14 ngày nay' : '14 ngày kỳ trước'}
+              primaryLabel="Kỳ hiện tại"
+              secondaryLabel={compareMode === 'expense' ? 'Chi phí cùng kỳ' : compareMode === 'yoy' ? 'Cùng kỳ năm trước' : 'Kỳ liền trước'}
               primaryColor="#0066FF"
-              secondaryColor={compareTarget === 'expense' ? '#EF4444' : '#93C5FD'}
-              showSecondary={comparePrev || compareTarget === 'expense'}
+              secondaryColor={compareMode === 'expense' ? '#EF4444' : '#93C5FD'}
+              showSecondary={compareMode !== 'none'}
             />
           </div>
 
@@ -516,7 +799,7 @@ export default function ReportsTab({
         </div>
       )}
 
-      {/* Tab 2: Sales by Staff & Golden Hours (Pie / Column Switcher) */}
+      {/* Tab 2: Sales by Staff & Golden Hours */}
       {subTab === 'sales_staff' && (
         <div className="two-col-grid">
           <div className="card">
@@ -551,7 +834,7 @@ export default function ReportsTab({
         </div>
       )}
 
-      {/* Tab 3: Profit & Cost Analysis (Donut / Bar + P&L Card) */}
+      {/* Tab 3: Profit & Cost Analysis */}
       {subTab === 'profit' && (
         <div className="two-col-grid">
           <div className="card">
