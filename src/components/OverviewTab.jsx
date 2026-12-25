@@ -167,61 +167,7 @@ export default function OverviewTab({
         )}
       </div>
 
-      {/* Quick Visual Action Grid (Easy recognition for shop owners) */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-          gap: 10,
-          marginBottom: 16,
-        }}
-      >
-        {[
-          { id: 'pos', label: 'Bán hàng (POS)', icon: ShoppingCart, color: '#16A34A', bg: '#DCFCE7' },
-          { id: 'omnichannel', label: 'Chat đa kênh', icon: MessageSquare, color: '#2563EB', bg: '#DBEAFE' },
-          { id: 'shipping', label: 'Vận chuyển COD', icon: Truck, color: '#EA580C', bg: '#FFEDD5' },
-          { id: 'supplies', label: 'Kho & Giá nhập', icon: Package, color: '#7C3AED', bg: '#EDE9FE' },
-          { id: 'bank-sync', label: 'Đọc tin CK', icon: MessageSquareText, color: '#0D9488', bg: '#CCFBF1' },
-          { id: 'settings', label: 'Cấu hình shop', icon: Settings, color: '#475569', bg: '#F1F5F9' },
-        ].map((qa) => {
-          const Icon = qa.icon;
-          return (
-            <button
-              key={qa.id}
-              type="button"
-              onClick={() => onNavigate?.(qa.id)}
-              className="card"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              <span
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 10,
-                  background: qa.bg,
-                  color: qa.color,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                <Icon size={17} />
-              </span>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>{qa.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 4 Sapo-class Business KPI Cards */}
+      {/* 4 Business KPI Cards */}
       <div
         style={{
           display: 'grid',
